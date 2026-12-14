@@ -28,6 +28,7 @@ import {
   flingView,
   zoomView,
   zoomBy,
+  getZoom,
   isFirstPerson,
   setFirstPerson
 } from './camera'
@@ -1195,6 +1196,7 @@ function inputSystemUpdate(dt: number) {
         rotateView(deg)
         if (dt > 0) spinSpeed += (deg / dt - spinSpeed) * 0.5
         spun = true
+        tutSpinDeg += Math.abs(deg)
         if (!isMobile()) zoomBy(delta.y / ZOOM_DRAG_PIXELS)
       }
     }
@@ -1212,8 +1214,14 @@ function inputSystemUpdate(dt: number) {
   }
   wasDown = down
 
-  if (inputSystem.isPressed(InputAction.IA_LEFT)) rotateView(ROTATE_KEY_SPEED * dt)
-  if (inputSystem.isPressed(InputAction.IA_RIGHT)) rotateView(-ROTATE_KEY_SPEED * dt)
+  if (inputSystem.isPressed(InputAction.IA_LEFT)) {
+    rotateView(ROTATE_KEY_SPEED * dt)
+    tutSpinDeg += Math.abs(ROTATE_KEY_SPEED * dt)
+  }
+  if (inputSystem.isPressed(InputAction.IA_RIGHT)) {
+    rotateView(-ROTATE_KEY_SPEED * dt)
+    tutSpinDeg += Math.abs(ROTATE_KEY_SPEED * dt)
+  }
   if (inputSystem.isTriggered(InputAction.IA_FORWARD, PointerEventType.PET_DOWN)) zoomView(-1)
   if (inputSystem.isTriggered(InputAction.IA_BACKWARD, PointerEventType.PET_DOWN)) zoomView(1)
   if (inputSystem.isTriggered(InputAction.IA_PRIMARY, PointerEventType.PET_DOWN)) rotateView(ROTATE_STEP)
@@ -1344,6 +1352,7 @@ function handleClick() {
   }
   if (fun) {
     poke(fun.tc)
+    tutPokes++
     if (inPark) parkHold = 1.5
     return
   }
@@ -1490,16 +1499,65 @@ export function devPupGap() {
 }
 
 // ---------------------------------------------------------------- welcome tutorial
-// A new player's first two pups are set up to teach the game:
-//   1. a pup that only wants a cuddle: tap it, choose Cuddle, and it's ready for a home;
-//   2. choose its family (this first home always sticks);
-//   3. the next pup is muddy and hungry: a bath, then dinner.
-// One pup at a time until it's done. Steps (saved, so a reload carries on):
-//   0 waiting for pup 1 · 1 cuddle it · 2 find it a home · 3 waiting for pup 2 · 4 bath (the map: the
-//   bath is in another room) and dinner · 5 well done, and how to get about (a few seconds) · 99 done.
+// A new player is walked through the game by their first two pups, then shown round the rest of it.
+// Each step waits for the player to actually DO the thing (spin the view, tap the pup, open the
+// Doggidex...) before moving on, and the tip banner (hud.tip) says what to do now, with "3/10".
+//
+// The step numbers are what gets saved, so a reload carries on. They are NOT in play order: the
+// original six keep their old numbers (so a save made with the old tutorial still lines up) and the
+// new steps took the numbers after. TUT_ORDER is the order they run in.
+//
+//   WAIT1    welcome; waiting for the first pup to trot out
+//   LOOK     spin the view, then zoom (the first pup is arriving meanwhile)
+//   TAP      tap the pup to select it
+//   CUDDLE   open its story and press Cuddle -> it's ready for a home
+//   HOME     meet the families and choose one (this first home always sticks)
+//   WAIT2    well done (coins and stars); waiting for pup 2
+//   BATH     pup 2 is muddy: use the faces to walk to the Bathroom for a bath
+//   DINNER   ...and hungry: cook dinner
+//   EXPLORE  tap two of the things around the rooms (duck, toy basket...)
+//   DEX      open the Doggidex, then close it
+//   PARK     go up to the park
+//   BACK     have a look round the park, then go home -> a coin bonus
+//   FINISH   all done (a few seconds), then 99
+//
+// One pup at a time until it's done (kennels() is 1 in the tutorial).
 
+const TUT = { WAIT1: 0, CUDDLE: 1, HOME: 2, WAIT2: 3, BATH: 4, EXPLORE: 5, LOOK: 6, TAP: 7, DINNER: 8, DEX: 9, PARK: 10, BACK: 11, FINISH: 12 }
+const TUT_ORDER = [TUT.WAIT1, TUT.LOOK, TUT.TAP, TUT.CUDDLE, TUT.HOME, TUT.WAIT2, TUT.BATH, TUT.DINNER, TUT.EXPLORE, TUT.DEX, TUT.PARK, TUT.BACK, TUT.FINISH]
 const TUT_DONE = 99
+/** Coins for finishing the whole tutorial. */
+const TUT_BONUS = 25
+/** The steps you're told a number for ("3/10"), the others are just waiting. */
+const TUT_NUMBER: Record<number, number> = { [TUT.LOOK]: 1, [TUT.TAP]: 2, [TUT.CUDDLE]: 3, [TUT.HOME]: 4, [TUT.BATH]: 5, [TUT.DINNER]: 6, [TUT.EXPLORE]: 7, [TUT.DEX]: 8, [TUT.PARK]: 9, [TUT.BACK]: 10 }
+const TUT_STEPS = 10
+/** How many things to tap in the Explore step. */
+const TUT_POKES = 2
+
+/** Where a step comes in the running order (so "before this step" is a simple comparison). */
+const tutAt = (step: number) => TUT_ORDER.indexOf(step)
+
+// what the player has done in the current step (all cleared when the step changes)
 let tutTimer = 0
+let tutStepTime = 0
+/** Degrees the view has been spun (by drag, swipe or keys). */
+let tutSpinDeg = 0
+/** Look step: 0 = spin first, 1 = now zoom (and where the zoom was). */
+let tutLookPhase = 0
+let tutZoomValue = 0
+let tutZoomLevel = 0
+/** Things tapped around the rooms. */
+let tutPokes = 0
+let tutSeenDex = false
+
+function tutReset() {
+  tutTimer = 0
+  tutStepTime = 0
+  tutSpinDeg = 0
+  tutLookPhase = 0
+  tutPokes = 0
+  tutSeenDex = false
+}
 
 /** True while the welcome tutorial is running. */
 let tutForced = false
@@ -1510,26 +1568,48 @@ export function inTutorial() {
 function setTutorial(step: number) {
   if (profile.tutorial === step) return
   profile.tutorial = step
+  tutReset()
   markDirty()
 }
 
-/** A new arrival during the tutorial: the scripted pups. */
+/** Show a tip, with the step's number in front. */
+function tip(en: string, pt: string) {
+  const n = TUT_NUMBER[profile.tutorial ?? -1]
+  hud.tip = (n ? `${n}/${TUT_STEPS}  ` : '') + tl(en, pt)
+}
+
+/** A step done: a little chime and on to the next. */
+function tutNext(step: number) {
+  sfx('chime')
+  setTutorial(step)
+}
+
+/** The player can leave the tutorial at any point (wire this to a Skip button if you like). */
+export function skipTutorial() {
+  if (!inTutorial()) return
+  hud.tip = ''
+  setTutorial(TUT_DONE)
+}
+
+/** A new arrival during the tutorial: the scripted pups. After the care steps, arrivals are ordinary. */
 function tutorialPup() {
   if (!inTutorial()) return
   const byId = (id: string) => TRAITS.find((t) => t.id === id)!
-  if (profile.tutorial! <= 2) {
+  const at = tutAt(profile.tutorial!)
+  if (at <= tutAt(TUT.HOME)) {
     // pup 1: happy-go-lucky, nothing it needs but a cuddle
     traits = [byId('playful'), byId('sleepy')]
     openNeeds = []
     hud.traits = traits.map((t) => t.label).join('  ·  ')
     hud.happy = MAX_HAPPY - 1
-    setTutorial(1)
-  } else {
+    // (the first time it trots out, the camera lesson starts while it does)
+    setTutorial(profile.tutorial === TUT.WAIT1 ? TUT.LOOK : TUT.CUDDLE)
+  } else if (at <= tutAt(TUT.DINNER)) {
     // pup 2: muddy and hungry
     traits = [byId('digger'), byId('greedy')]
     openNeeds = traits.slice()
     hud.traits = traits.map((t) => t.label).join('  ·  ')
-    setTutorial(4)
+    setTutorial(TUT.BATH)
   }
 }
 
@@ -1545,51 +1625,163 @@ function tutorialSystem(dt: number) {
     hud.tip = ''
     return
   }
+  tutStepTime += dt
+  const step = profile.tutorial!
+  const at = tutAt(step)
   const p = tutorialPupNow()
-  switch (profile.tutorial) {
-    case 0:
-      hud.tip = tl('Welcome to Pawsome Day Centre! Your first pup is on the way...', 'Bem-vindo ao Pawsome Day Centre! Seu primeiro filhote está chegando...')
+  const phone = isMobile()
+
+  // a pup who's already ready for a home (cuddled from its profile, say) skips the early steps
+  if (p && p.state === 'ready' && at > tutAt(TUT.WAIT1) && at < tutAt(TUT.HOME)) {
+    setTutorial(TUT.HOME)
+    return
+  }
+
+  switch (step) {
+    case TUT.WAIT1:
+      tip('Welcome to Pawsome Day Centre! Your first pup is on the way...', 'Bem-vindo ao Pawsome Day Centre! Seu primeiro filhote está chegando...')
       break
-    case 1:
+
+    case TUT.LOOK: {
+      // 1. spin the view   2. zoom in or out
+      const z = getZoom()
+      if (tutLookPhase === 0) {
+        tip(
+          phone ? 'Let\'s look around! Swipe left or right to spin the room.' : 'Let\'s look around! Drag left or right (or press A and D) to spin the room.',
+          phone ? 'Vamos olhar ao redor! Deslize para a esquerda ou direita para girar a sala.' : 'Vamos olhar ao redor! Arraste para a esquerda ou direita (ou use A e D) para girar a sala.'
+        )
+        if (tutSpinDeg >= 40) {
+          tutLookPhase = 1
+          tutZoomValue = z.value
+          tutZoomLevel = z.level
+          sfx('tap')
+        }
+      } else {
+        tip(
+          phone ? 'Nice spin! Now zoom: slide the wheel on the right edge, or tap + and -.' : 'Nice spin! Now zoom: drag up or down (or press W and S).',
+          phone ? 'Que giro! Agora o zoom: deslize a roda na borda direita, ou toque em + e -.' : 'Que giro! Agora o zoom: arraste para cima ou para baixo (ou use W e S).'
+        )
+        if (z.locked || z.level !== tutZoomLevel || Math.abs(z.value - tutZoomValue) >= 0.5) tutNext(TUT.TAP)
+      }
+      break
+    }
+
+    case TUT.TAP:
+      if (!p) {
+        tip('Your first pup is trotting out of the arrivals door...', 'Seu primeiro filhote está saindo da porta das chegadas...')
+        break
+      }
+      tip(`That's the view sorted! Here's ${p.name}. Tap ${p.name} to see how happy they are.`, `Visão ajustada! Este é ${p.name}. Toque em ${p.name} para ver como está a felicidade.`)
+      if (hud.selected || hud.menu) tutNext(TUT.CUDDLE)
+      break
+
+    case TUT.CUDDLE:
       if (!p) break
       if (p.state === 'ready') {
-        setTutorial(2)
+        setTutorial(TUT.HOME)
         break
       }
-      hud.tip = tl(`Say hello to ${p.name}! Tap ${p.name} to read their story, then press Cuddle.`, `Diga oi para ${p.name}! Toque em ${p.name} para ler a história e aperte Carinho.`)
+      tip(
+        `Tap the bar at the bottom to read ${p.name}'s story, then press Cuddle.`,
+        `Toque na barra de baixo para ler a história de ${p.name} e aperte Carinho.`
+      )
       break
-    case 2:
+
+    case TUT.HOME:
       if (!p || p.state === 'leave') {
-        setTutorial(3)
+        tutNext(TUT.WAIT2)
         break
       }
-      hud.tip = hud.match
-        ? tl(`Read what each family is like, and choose the one that suits ${p.name} best.`, `Veja como é cada família e escolha a que combina mais com ${p.name}.`)
-        : tl(`${p.name} is ready for a new home! Tap ${p.name}'s face over the Adoptions door to meet the families.`, `${p.name} está pronto para um novo lar! Toque no rostinho de ${p.name} na porta das Adoções para conhecer as famílias.`)
+      tip(
+        hud.match
+          ? `Read what each family is like, and choose the one that suits ${p.name} best.`
+          : `${p.name} is ready for a new home! Tap ${p.name}'s face over the Adoptions door to meet the families.`,
+        hud.match
+          ? `Veja como é cada família e escolha a que combina mais com ${p.name}.`
+          : `${p.name} está pronto para um novo lar! Toque no rostinho de ${p.name} na porta das Adoções para conhecer as famílias.`
+      )
       break
-    case 3:
-      hud.tip = tl('Lovely work! Here comes your next pup...', 'Muito bem! Aí vem o próximo filhote...')
+
+    case TUT.WAIT2:
+      tip(
+        'Lovely work! Every home earns coins and stars for your centre (see the top bar). Here comes your next pup...',
+        'Muito bem! Cada lar rende moedas e estrelas para o seu centro (veja a barra de cima). Aí vem o próximo filhote...'
+      )
       break
-    case 4:
+
+    case TUT.BATH:
+      if (!p) break
+      if (!p.needs.includes('Wash')) {
+        // (washed already: on to dinner, or all done if it has eaten too)
+        if (p.needs.length) setTutorial(TUT.DINNER)
+        else tutNext(TUT.EXPLORE)
+        break
+      }
+      // the bath is in another room: this is where the faces and doorways come in
+      if (p.state === 'wash') tip(`Off to the Bathroom! You'll walk through the doorway together.`, `Para o Banheiro! Vocês passam pela porta juntos.`)
+      else
+        tip(
+          `${p.name} is muddy! Your centre has four rooms, one in each quarter. Tap ${p.name}'s face to go to the Bathroom for a bath.`,
+          `${p.name} está sujinho! O centro tem quatro salas, uma em cada canto. Toque no rostinho de ${p.name} para ir ao Banheiro tomar banho.`
+        )
+      break
+
+    case TUT.DINNER:
       if (!p) break
       if (!p.needs.length) {
-        setTutorial(5)
-        tutTimer = 9
-        sfx('chime')
+        tutNext(TUT.EXPLORE)
         break
       }
-      // the bath is in another room: this is where the map comes in
-      hud.tip = p.needs.includes('Wash')
-        ? p.state === 'wash'
-          ? tl(`Off to the Bathroom! You'll walk through the doorway together.`, `Para o Banheiro! Vocês passam pela porta juntos.`)
-          : tl(
-              `${p.name} is muddy! Your centre has four rooms, one in each quarter (see the map). Tap ${p.name}'s face on the map to go to the Bathroom.`,
-              `${p.name} está sujinho! O centro tem quatro salas, uma em cada canto (veja o mapa). Toque no rostinho de ${p.name} no mapa para ir ao Banheiro.`
-            )
-        : tl(`Now ${p.name} is hungry. See ${p.name}'s face over the kitchen? Tap it to cook dinner.`, `Agora ${p.name} está com fome. Viu o rostinho de ${p.name} sobre a cozinha? Toque nele para fazer o jantar.`)
+      tip(`Squeaky clean! Now ${p.name} is hungry. See ${p.name}'s face over the kitchen? Tap it to cook dinner.`, `Limpinho! Agora ${p.name} está com fome. Viu o rostinho de ${p.name} sobre a cozinha? Toque nele para fazer o jantar.`)
       break
-    case 5:
-      hud.tip = tl("You're a natural! Tap the arrows on the floor or the map to get about, and tap things around the rooms to see what they do.", 'Você leva jeito! Use as setas no chão ou o mapa para andar pelo centro, e toque nas coisas das salas para ver o que acontece.')
+
+    case TUT.EXPLORE:
+      // two taps on things around the rooms (a little fun in every room). Not stuck forever: it moves on after a minute.
+      tip(
+        `You're a natural! Tap things around the rooms to see what they do (${Math.min(tutPokes, TUT_POKES)}/${TUT_POKES}). Try the toy basket, or the duck in the Bathroom.`,
+        `Você leva jeito! Toque nas coisas das salas para ver o que acontece (${Math.min(tutPokes, TUT_POKES)}/${TUT_POKES}). Experimente a cesta de brinquedos ou o patinho no Banheiro.`
+      )
+      if (tutPokes >= TUT_POKES || tutStepTime > 60) tutNext(TUT.DEX)
+      break
+
+    case TUT.DEX:
+      // open the Doggidex, and carry on once it has been closed again
+      tip(
+        phone
+          ? 'Every breed you find a home for gets stamped in your Doggidex. Tap the menu at the top left, then Doggidex.'
+          : 'Every breed you find a home for gets stamped in your Doggidex. Tap the paw button in the top bar to open it.',
+        phone
+          ? 'Cada raça que acha um lar ganha um carimbo no Doggidex. Toque no menu no canto de cima à esquerda e depois em Doggidex.'
+          : 'Cada raça que acha um lar ganha um carimbo no Doggidex. Toque no botão de patinha na barra de cima para abri-lo.'
+      )
+      if (hud.dex) tutSeenDex = true
+      else if (tutSeenDex) tutNext(TUT.PARK)
+      break
+
+    case TUT.PARK:
+      tip('Time for walkies! Tap Go to Park (bottom left) to take a stroll with your pups.', 'Hora do passeio! Toque em Ir ao Parque (embaixo à esquerda) para passear com os filhotes.')
+      if (isInPark()) setTutorial(TUT.BACK)
+      break
+
+    case TUT.BACK:
+      // a few seconds to look round before it asks you to go home
+      tip(
+        tutStepTime < 6
+          ? 'Welcome to the park! Look around: say hi to Caramelo, the park dog, or tap the bird bath.'
+          : 'Had a lovely time? Tap Go home (bottom left) when you are ready to get back to work.',
+        tutStepTime < 6
+          ? 'Bem-vindo ao parque! Olhe ao redor: diga oi para o Caramelo, o cão do parque, ou toque no bebedouro.'
+          : 'Gostou do passeio? Toque em Voltar (embaixo à esquerda) quando quiser voltar ao trabalho.'
+      )
+      if (!isInPark() && tutStepTime >= 6) {
+        earnCoins(TUT_BONUS)
+        tutNext(TUT.FINISH)
+        tutTimer = 9
+      }
+      break
+
+    case TUT.FINISH:
+      tip(`Tutorial complete! Here are ${TUT_BONUS} coins to start you off. Look after your pups, and good luck!`, `Tutorial completo! Aqui estão ${TUT_BONUS} moedas para começar. Cuide bem dos filhotes e boa sorte!`)
       tutTimer -= dt
       if (tutTimer <= 0) setTutorial(TUT_DONE)
       break
@@ -1599,6 +1791,7 @@ function tutorialSystem(dt: number) {
 /** Dev/tests: start the tutorial as a new player would (or skip it). */
 export function devTutorial(step: number | undefined) {
   profile.tutorial = step
+  tutReset()
   tutForced = true
 }
 
@@ -2153,7 +2346,7 @@ export function needCards() {
   const out: { i: number; id: string; name: string; needs: NeedKind[]; busy: boolean }[] = []
   slots.forEach((sl, i) =>
     withPup(sl, () => {
-      const cuddle = inTutorial() && profile.tutorial === 1 && !openNeeds.length && hud.happy < MAX_HAPPY && !sl.pet
+      const cuddle = inTutorial() && profile.tutorial === TUT.CUDDLE && !openNeeds.length && hud.happy < MAX_HAPPY && !sl.pet
       if (!dog.pup || (!openNeeds.length && !cuddle)) return
       if (dogState === 'away' || dogState === 'arrive' || dogState === 'leave' || dogState === 'carried') return
       const needs = cuddle ? ['Pet' as NeedKind] : needsToShow().map((t) => t.need)
@@ -5641,9 +5834,10 @@ export function restartCentre(mode: 'tutorial' | 'fresh') {
     hud.adopted = 0
     hud.returned = 0
   } else {
-    profile.tutorial = 0
+    profile.tutorial = TUT.WAIT1
     markDirty()
   }
+  tutReset()
   tutForced = true
   // put away whatever's going on
   closeMatch()
