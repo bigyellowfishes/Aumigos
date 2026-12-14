@@ -223,7 +223,7 @@ const LangToggle = () => (
 /** The stats panel's contents: room, rating, kennels, totals, music, Doggidex, language. */
 const PanelBody = () => (
   <UiEntity uiTransform={{ flexDirection: 'column' }}>
-    <Label textWrap="nowrap" value={hud.room} fontSize={f(20)} color={PINK} uiTransform={{ height: f(30), alignSelf: 'center' }} />
+    {/*<Label textWrap="nowrap" value={hud.room} fontSize={f(20)} color={PINK} uiTransform={{ height: f(30), alignSelf: 'center' }} />*/}
     <Label textWrap="nowrap" value={t('Centre rating', 'Nota do centro')} fontSize={f(14)} color={INK} uiTransform={{ height: f(18), alignSelf: 'center' }} />
     <Stars rating={profile.rating} size={f(26)} />
     <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center', margin: { top: 6 } }}>
@@ -313,12 +313,15 @@ const panelLook = {
 /** Your coins, with a "+n" for a moment after you earn some. */
 const CoinsBadge = (props: { b: (n: number) => number }) => {
   const b = props.b
+  const offset = coins().toString().length * 15
   const gain = hud.coinGain
   return (
-    <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'center', margin: { left: b(6), right: b(6) } }}>
+    <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'center', margin: { left: b(6), right: b(-45 + offset) } }}>
       <UiEntity uiTransform={{ width: b(26), height: b(26), margin: { right: b(5) } }} uiBackground={{ textureMode: 'stretch', texture: { src: 'assets/ui/coin.png' } }} />
-      <Label textWrap="nowrap" value={String(coins())} fontSize={b(22)} color={Color4.fromHexString('#C98A12')} uiTransform={{ width: b(54), height: b(30) }} textAlign="middle-left" />
-      <Label textWrap="nowrap" value={gain ? `+${gain.n}` : ''} fontSize={b(16)} color={GREEN} uiTransform={{ width: b(40), height: b(30) }} textAlign="middle-left" />
+      <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', margin: { top: b(18), right: b(0) }}}>
+        <Label textWrap="nowrap" value={String(coins())} fontSize={b(22)} color={Color4.fromHexString('#C98A12')} uiTransform={{ width: b(54), height: b(20) }} textAlign="middle-left" />
+        <Label textWrap="nowrap" value={gain ? `+${gain.n}` : ''} fontSize={b(16)} color={GREEN} uiTransform={{ width: b(40), height: b(20) }} textAlign="middle-left" />
+      </UiEntity>
     </UiEntity>
   )
 }
@@ -729,8 +732,10 @@ const TipBanner = () => {
   const w = L.m ? Math.min(L.aw - f(80) - 580, f(600)) : Math.min(L.aw - f(80), f(820))
   // desktop: just under the top bar; phones: top right, beside the menu pill (the pup's name tag
   // has the bottom)
+  const k = Math.min(1, (L.aw - 40) / TOPBAR_W)
+  const half = Math.max(L.w / 2 - L.il, (TOPBAR_W * k) / 2 + 12)
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: L.m ? { top: 10, right: f(80) } : { top: f(104), left: 0 }, width: L.m ? w : '100%', flexDirection: 'row', justifyContent: 'center' }}>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: L.m ? { top: 10, right: f(80) } : { top: f(104), left: 0 }, width: L.m ? w : half * 2, flexDirection: 'row', justifyContent: 'center' }}>
       <UiEntity
         uiTransform={{ width: w, minHeight: f(58), flexDirection: 'row', alignItems: 'center', padding: { left: f(14), right: f(18), top: f(8), bottom: f(8) }, borderRadius: f(29), borderWidth: 3, borderColor: Color4.fromHexString('#FF8FAB') }}
         uiBackground={{ color: Color4.fromHexString('#FFF4F7') }}
@@ -742,19 +747,56 @@ const TipBanner = () => {
   )
 }
 
+/**
+ * A little paw print drawn from circles (like Bars, it doesn't depend on the font or on an image
+ * file). Used as the Doggidex icon. To use your own picture instead, swap the body of this
+ * component for a UiEntity with uiBackground={{ textureMode: 'stretch', texture: { src: 'assets/ui/dex.png' } }}.
+ */
+const PawIcon = (props: { size: number; color: Color4 }) => {
+  const z = props.size
+  const d = Math.round(z * 0.24)
+  const dot = (key: string, left: number, top: number) => (
+    <UiEntity
+      key={key}
+      uiTransform={{ positionType: 'absolute', position: { left: Math.round(left * z), top: Math.round(top * z) }, width: d, height: d, borderRadius: d / 2 }}
+      uiBackground={{ color: props.color }}
+    />
+  )
+  return (
+    <UiEntity uiTransform={{ width: z, height: z }}>
+      {dot('t1', 0.0, 0.34)}
+      {dot('t2', 0.2, 0.1)}
+      {dot('t3', 0.56, 0.1)}
+      {dot('t4', 0.76, 0.34)}
+      <UiEntity
+        uiTransform={{ positionType: 'absolute', position: { left: Math.round(z * 0.22), top: Math.round(z * 0.5) }, width: Math.round(z * 0.56), height: Math.round(z * 0.46), borderRadius: Math.round(z * 0.23) }}
+        uiBackground={{ color: props.color }}
+      />
+    </UiEntity>
+  )
+}
+
+/** Desktop: is the burger menu (music, today's top, language) open? */
+let burgerOpen = false
+/** Dev/tests (the UI previewer): open or close the burger menu. */
+export function devOpenBurger(open = true) {
+  burgerOpen = open
+}
+
 /** How wide the desktop top bar is at full size (it shrinks to fit a narrow window). */
-const TOPBAR_W = 1640
+const TOPBAR_W = 1120
 
 /**
- * Desktop: the centre's stats as one bar across the top. Where you are and the star rating, the
- * three totals, then music, the Doggidex and the language.
+ * Desktop: the centre's stats as one bar across the top. The star rating, the three totals, pups
+ * and coins, then the Doggidex (a paw icon) and a burger button. The burger opens a small menu
+ * underneath with music, today's top and the language.
  */
 const TopBar = () => {
   const k = Math.min(1, (L.aw - 40) / TOPBAR_W)
   const b = (n: number) => Math.round(n * k)
   const divider = (key: string) => <UiEntity key={key} uiTransform={{ width: 2, height: b(44), margin: { left: b(14), right: b(14) } }} uiBackground={{ color: Color4.fromHexString('#FFB3C6') }} />
   const stat = (key: string, label: string, value: number) => (
-    <UiEntity key={key} uiTransform={{ width: b(96), flexDirection: 'column', alignItems: 'center' }}>
+    <UiEntity key={key} uiTransform={{ width: b(80), flexDirection: 'column', alignItems: 'center' }}>
       <Label textWrap="nowrap" value={String(value)} fontSize={b(26)} color={PINK} uiTransform={{ height: b(30) }} />
       <Label textWrap="nowrap" value={label} fontSize={b(14)} color={INK} uiTransform={{ height: b(18) }} />
     </UiEntity>
@@ -773,17 +815,48 @@ const TopBar = () => {
     </UiEntity>
   )
   const kennelLine = t('Centre rating', 'Nota do centro')
+  // a round icon button on the bar (the Doggidex paw and the burger)
+  const roundBtn = (key: string, bg: string, go: () => void, icon: any) => (
+    <UiEntity
+      key={key}
+      uiTransform={{ width: b(40), height: b(40), borderRadius: b(20), margin: { left: b(5), right: b(5) }, justifyContent: 'center', alignItems: 'center' }}
+      uiBackground={{ color: Color4.fromHexString(bg) }}
+      onMouseDown={() => {
+        markUiPress()
+        go()
+      }}
+    >
+      {icon}
+    </UiEntity>
+  )
+  // a full-width row in the burger menu
+  const menuRow = (key: string, label: string, bg: string, go: () => void) => (
+    <UiEntity
+      key={key}
+      uiTransform={{ width: b(186), height: b(40), margin: { top: b(6) }, borderRadius: b(20), justifyContent: 'center', alignItems: 'center' }}
+      uiBackground={{ color: Color4.fromHexString(bg) }}
+      onMouseDown={() => {
+        markUiPress()
+        go()
+      }}
+    >
+      <Label textWrap="nowrap" value={label} fontSize={b(16)} color={INK} />
+    </UiEntity>
+  )
+  const half = Math.max(L.w / 2 - L.il, (TOPBAR_W * k) / 2 + 12)
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 14, left: 0 }, width: '100%', flexDirection: 'row', justifyContent: 'center' }}>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 14, left: 0 }, width: half * 2, flexDirection: 'row', justifyContent: 'center' }}>
+      {/* the bar, with the burger's menu hanging under its right-hand end */}
+      <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'flex-end' }}>
       <UiEntity
         uiTransform={{ height: b(76), flexDirection: 'row', alignItems: 'center', padding: { left: b(22), right: b(18) }, ...panelLook, borderRadius: b(38) }}
         uiBackground={{ color: SOFT }}
         onMouseDown={() => markUiPress()}
       >
         {/* where you are, and how the centre is doing */}
-        <UiEntity uiTransform={{ width: b(250), flexDirection: 'column', alignItems: 'center' }}>
+        <UiEntity uiTransform={{ width: b(125), flexDirection: 'column', alignItems: 'center' }}>
           <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Label textWrap="nowrap" value={hud.room} fontSize={b(20)} color={PINK} uiTransform={{ height: b(28), margin: { right: b(8) } }} />
+            {/*<Label textWrap="nowrap" value={hud.room} fontSize={b(20)} color={PINK} uiTransform={{ height: b(28), margin: { right: b(8) } }} />*/}
             <Stars rating={profile.rating} size={b(22)} />
           </UiEntity>
           <Label textWrap="nowrap" value={kennelLine} fontSize={b(13)} color={INK} uiTransform={{ height: b(18) }} />
@@ -794,23 +867,46 @@ const TopBar = () => {
         {stat('returned', t('Came back', 'Voltaram'), hud.returned)}
         {divider('d2')}
         <PupsControl b={b} />
+        {divider('d3')}
         <CoinsBadge b={b} />
         {divider('d4')}
-        {pill('music', isMusicOn() ? t('Music: on', 'Música: ligada') : t('Music: off', 'Música: desligada'), 150, isMusicOn() ? '#FFB3C6' : '#FFFFFF', INK, toggleMusic)}
-        {pill('board', t("Today's top", 'Top do dia'), 136, '#FFD166', INK, toggleBoard)}
-        {pill('dex', `Doggidex ${stampedCount()}/${PUPS.length}`, 156, '#FF8FAB', Color4.White(), () => {
+        {/* the Doggidex, as a paw icon */}
+        {roundBtn('dex', '#FF8FAB', () => {
           hud.dex = !hud.dex
           hud.board = false
-        })}
-        {divider('d3')}
-        {(['pt', 'en'] as const).map((l) => pill('lang' + l, l.toUpperCase(), 50, getLang() === l ? '#FFB3C6' : '#FFFFFF', INK, () => chooseLang(l)))}
+          burgerOpen = false
+        }, <PawIcon size={b(22)} color={Color4.White()} />)}
+        {/* the burger: music, today's top and the language live behind it */}
+        {roundBtn('burger', burgerOpen ? '#FF8FAB' : '#FFFFFF', () => {
+          burgerOpen = !burgerOpen
+        }, <Bars kind={burgerOpen ? 'fold' : 'menu'} size={b(18)} color={burgerOpen ? Color4.White() : INK} />)}
+      </UiEntity>
+      {burgerOpen ? (
+        <UiEntity
+          uiTransform={{ width: b(210), flexDirection: 'column', alignItems: 'center', margin: { top: b(8), right: b(10) }, padding: { top: b(4), bottom: b(12), left: b(12), right: b(12) }, ...panelLook, borderRadius: b(26) }}
+          uiBackground={{ color: SOFT }}
+          onMouseDown={() => markUiPress()}
+        >
+          {menuRow('music', isMusicOn() ? t('Music: on', 'Música: ligada') : t('Music: off', 'Música: desligada'), isMusicOn() ? '#FFB3C6' : '#FFFFFF', toggleMusic)}
+          {menuRow('board', t("Today's top", 'Top do dia'), '#FFD166', () => {
+            burgerOpen = false
+            toggleBoard()
+          })}
+          <UiEntity uiTransform={{ flexDirection: 'row', margin: { top: b(2) } }}>
+            {(['pt', 'en'] as const).map((l) => pill('lang' + l, l.toUpperCase(), 84, getLang() === l ? '#FFB3C6' : '#FFFFFF', INK, () => chooseLang(l)))}
+          </UiEntity>
+        </UiEntity>
+      ) : null}
       </UiEntity>
     </UiEntity>
   )
 }
 
 const Counters = () => {
-  if (hud.dex || hud.board || hud.match) return null
+  if (hud.dex || hud.board || hud.match) {
+    burgerOpen = false
+    return null
+  }
   if (!L.m) return <TopBar />
   // phones: a little pill in the top corner (room and stars); tap it for the full panel. It steps
   // aside while a mini game, the Doggidex or the home cards have the screen.
@@ -1789,6 +1885,7 @@ export const uiMenu = () => {
   // tapping a pup while the phone panel is open: its menu takes over
   if (hud.menu && panelOpen) panelOpen = false
   const mini = inMiniGame()
+  if (mini) burgerOpen = false
   return (
     <UiEntity
       uiTransform={{
@@ -1802,7 +1899,7 @@ export const uiMenu = () => {
     >
       {mini ? null : <Counters />}
       {mini || hud.dex || hud.board || hud.match || bioOf() >= 0 || meetHud.intro || (L.m && panelOpen) ? null : <MapPad />}
-      {mini || hud.dex || hud.board || (L.m && panelOpen) ? null : <TipBanner />}
+      {mini || hud.dex || hud.board || burgerOpen || (L.m && panelOpen) ? null : <TipBanner />}
       {hud.selected && !hud.match && !hud.dex && !hud.board && bioOf() < 0 && !mini ? <Happiness /> : null}
       {hud.match ? <MatchPanel /> : null}
       <MiniPanel />
@@ -1813,7 +1910,7 @@ export const uiMenu = () => {
       {mini ? null : <IntroPanel />}
       {hud.dex ? <DexBook /> : null}
       {hud.board && !hud.dex ? <BoardPanel /> : null}
-      {!mini && !hud.match && !hud.dex && !hud.board ? <ProfilePanel /> : null}
+      {!mini && !hud.match && !hud.dex && !hud.board ? <ProfilePanel /> : null}%
       {mini || hud.match ? null : <AdminButton />}
       <AdminPanel />
       {/* the DEV box (Spawn dog, Despawn dog, Adopt now) is for testing only: not shown to players */}
