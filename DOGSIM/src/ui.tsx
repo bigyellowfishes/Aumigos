@@ -564,7 +564,7 @@ const MapPad = () => {
   const face = f(L.m ? 28 : 26)
   const gap = 6
   const park = info.here < 0
-  const Tile = (props: { key: string; room: number }) => {
+  /*const Tile = (props: { key: string; room: number }) => {
     const k = props.room
     const here = info.here === k
     const going = info.going === k
@@ -589,23 +589,10 @@ const MapPad = () => {
         </UiEntity>
       </UiEntity>
     )
-  }
+  }*/
   const bw = tile * 2 + gap * 2
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { left: f(14), bottom: f(L.m ? 12 : 22) }, flexDirection: 'column', alignItems: 'center' }} onMouseDown={() => markUiPress()}>
-      <UiEntity
-        uiTransform={{ flexDirection: 'column', alignItems: 'center', padding: { left: 4, right: 4, top: 2, bottom: 4 }, borderRadius: f(18), borderWidth: 3, borderColor: Color4.fromHexString('#FFB3C6') }}
-        uiBackground={{ color: Color4.fromHexString('#FFF8FAEE') }}
-      >
-        <Label textWrap="nowrap" value={park ? t('Tap a room to go home to it', 'Toque numa sala para voltar') : t('Map', 'Mapa')} fontSize={f(13)} color={PINK} uiTransform={{ height: f(18) }} />
-        {MAP_GRID.map((row, r) => (
-          <UiEntity key={'r' + r} uiTransform={{ flexDirection: 'row' }}>
-            {row.map((k) => (
-              <Tile key={'t' + k} room={k} />
-            ))}
-          </UiEntity>
-        ))}
-      </UiEntity>
       <UiEntity
         uiTransform={{ width: bw, height: f(L.m ? 50 : 44), margin: { top: 6 }, borderRadius: f(L.m ? 25 : 22), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: Color4.White() }}
         uiBackground={{ color: Color4.fromHexString(park ? '#FFB3C6' : '#9EDFB8') }}
