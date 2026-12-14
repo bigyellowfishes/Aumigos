@@ -783,6 +783,27 @@ export function devOpenBurger(open = true) {
   burgerOpen = open
 }
 
+const FLAG = { pt: 'assets/ui/flag_br.png', en: 'assets/ui/flag_gb.png' }
+
+// a language button: flag + code
+const langBtn = (l: 'pt' | 'en') => (
+  <UiEntity
+    key={'lang' + l}
+    uiTransform={{ width: f(84), height: f(38), borderRadius: f(19), margin: { left: f(3), right: f(3) }, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}
+    uiBackground={{ color: Color4.fromHexString(getLang() === l ? '#FFB3C6' : '#FFFFFF') }}
+    onMouseDown={() => {
+      markUiPress()
+      chooseLang(l)
+    }}
+  >
+    <UiEntity
+      uiTransform={{ width: f(26), height: f(17), margin: { right: f(6) }, borderRadius: f(3) }}
+      uiBackground={{ textureMode: 'stretch', texture: { src: FLAG[l] } }}
+    />
+    <Label textWrap="nowrap" value={l.toUpperCase()} fontSize={f(16)} color={INK} />
+  </UiEntity>
+)
+
 /** How wide the desktop top bar is at full size (it shrinks to fit a narrow window). */
 const TOPBAR_W = 1120
 
@@ -893,7 +914,7 @@ const TopBar = () => {
             toggleBoard()
           })}
           <UiEntity uiTransform={{ flexDirection: 'row', margin: { top: b(2) } }}>
-            {(['pt', 'en'] as const).map((l) => pill('lang' + l, l.toUpperCase(), 84, getLang() === l ? '#FFB3C6' : '#FFFFFF', INK, () => chooseLang(l)))}
+            {(['pt', 'en'] as const).map(langBtn)}
           </UiEntity>
         </UiEntity>
       ) : null}
