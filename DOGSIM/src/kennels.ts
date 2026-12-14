@@ -50,6 +50,7 @@ type Style = {
 type Doors = { left: Entity; right: Entity; open: number; target: number }
 const allDoors: Doors[] = []
 let balloons: Entity | undefined // the adoption kennel's bunch of balloons (bobs gently)
+let balloonBounce = 0 // tapped: they bounce up and settle
 
 export let arrivals: Kennel
 export let adoptions: Kennel
@@ -178,6 +179,13 @@ function kennelSystem(dt: number) {
   }
   if (balloons) {
     const t = Date.now() / 1000
-    setPos(balloons, Math.sin(t * 1.1) * 0.008, Math.sin(t * 1.7) * 0.012, 0)
+    balloonBounce = Math.max(0, balloonBounce - dt * 1.2)
+    const hop = Math.abs(Math.sin(balloonBounce * Math.PI * 3)) * balloonBounce * 0.09
+    setPos(balloons, Math.sin(t * 1.1) * 0.008, Math.sin(t * 1.7) * 0.012 + hop, 0)
   }
+}
+
+/** Tapped: the adoption kennel's balloons bounce. */
+export function bounceBalloons() {
+  balloonBounce = 1
 }

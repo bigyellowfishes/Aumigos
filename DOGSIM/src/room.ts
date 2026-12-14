@@ -21,6 +21,7 @@ import { buildNapArea, buildPlaces, buildWindowWalls, NAP_OBSTACLES } from './ma
 import { buildKitchen, KITCHEN_OBSTACLES, kitchenSystem } from './kitchen'
 import { PARK_MAX, PARK_MIN, PARK_OBSTACLES } from './park'
 import { group, model, paperWall, part, setBuildRoot, setScale, texturedFace, wallTile } from './parts'
+import { buildStationFaces, buildToyBasket, stationFacesSystem, TOY_BASKET_OBSTACLE } from './stations'
 
 // The clinic is four little isometric rooms arranged round the middle of the building, each turned
 // a quarter turn from the last (see camera.ts). Only the room the vet is in is shown (plus its
@@ -55,11 +56,6 @@ let current = ROOM_MAIN
 /** Pseudo room index for the park on top of the building (for walking checks). */
 export const PARK_SPACE = 99
 
-/**
- * The floor tile nearest the middle of the building (the room frame's ROOM_MIN corner). It has an
- * arrow pointing at the centre; stepping on it takes you up to the park.
- */
-export const UP_TILE = { x0: ROOM_MIN, x1: ROOM_MIN + 0.4, z0: ROOM_MIN, z1: ROOM_MIN + 0.4 }
 
 /** Where the pup goes to nap. With no bed yet, it just curls up wherever it is. */
 export const BED: { x: number; z: number } | null = null
@@ -158,7 +154,6 @@ export function setupRoom() {
     const room = buildShell(style, root, size)
     ROOMS.push(room)
     buildExitArrows(style)
-    buildUpArrow()
     buildFairyLights(room, size)
     const index = ROOMS.length - 1
     if (index === ROOM_MAIN) {
@@ -166,7 +161,8 @@ export function setupRoom() {
       buildNapArea()
       buildKitchen()
       buildPlaces()
-      room.obstacles.push(...NAP_OBSTACLES, ...KITCHEN_OBSTACLES)
+      buildToyBasket()
+      room.obstacles.push(...NAP_OBSTACLES, ...KITCHEN_OBSTACLES, TOY_BASKET_OBSTACLE)
     } else if (index === ROOM_BATH) {
       buildBath(room)
       room.obstacles.push(...BATH_OBSTACLES)
@@ -178,10 +174,13 @@ export function setupRoom() {
       room.obstacles.push(...AGILITY_OBSTACLES)
     }
     furnitureShadows(root, room.obstacles)
+    // the faces of pups who need something here float over the things that do it
+    buildStationFaces(index)
     setBuildRoot(undefined)
   })
   engine.addSystem(wallSystem)
   engine.addSystem(kitchenSystem)
+  engine.addSystem(stationFacesSystem)
   showRoom(ROOM_MAIN)
 }
 
@@ -275,7 +274,7 @@ function buildShell(style: RoomStyle, root: Entity, S: number): Room {
 
 /**
  * Little glowing chevrons on the floor at the middle of each open edge, pointing out of the room (the chevrons point along local -Z):
- * click there to go to the neighbouring room.
+ * tap one to walk through to the neighbouring room.
  */
 function buildExitArrows(style: RoomStyle) {
   for (const [x, z, yaw] of [
@@ -285,18 +284,6 @@ function buildExitArrows(style: RoomStyle) {
     // a centimetre up, so they sit on top of tiled or rug-covered floors instead of fighting them
     floorArrows.push(model(undefined, `arrow_${style.arrow}.glb`, [x, F + 0.01, z], [0, yaw, 0]))
   }
-}
-
-/**
- * A glowing arrow on the corner tile nearest the middle of the building, pointing at the centre:
- * step on it to go up to the park.
- */
-function buildUpArrow() {
-  // nudged in a touch so the turned pad's corner stays clear of the floor edge
-  const cx = (UP_TILE.x0 + UP_TILE.x1) / 2 + 0.03
-  const cz = (UP_TILE.z0 + UP_TILE.z1) / 2 + 0.03
-  // The chevrons point along local -Z; turned 45 degrees they point at the building centre.
-  floorArrows.push(model(undefined, 'up_tile.glb', [cx, F + 0.01, cz], [0, 45, 0]))
 }
 
 /** Every floor arrow, so they can breathe gently and catch the eye. */

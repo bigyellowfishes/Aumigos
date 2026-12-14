@@ -3,6 +3,7 @@ import { clearBoard, setupBoardClient, setupBoardServer } from './leaderboard'
 import { setupAdminClient, setupAdminServer } from './admin'
 import { restartCentre } from './game'
 import { setupParkFriends, setupParkServer } from './parkfriends'
+import { setupParkMeet } from './parkmeet'
 import { setupCamera } from './camera'
 import { setupEffects } from './effects'
 import { setupGame } from './game'
@@ -30,6 +31,7 @@ export function main() {
   setupEffects()
   setupGame()
   setupParkFriends()
+  setupParkMeet()
   startMusic()
   setupUi()
   setupPhoneLook()

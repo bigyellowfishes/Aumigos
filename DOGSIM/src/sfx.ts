@@ -1,10 +1,11 @@
 import { AudioSource, engine, Entity, Transform } from '@dcl/sdk/ecs'
 
-// Little sound effects for the hands-on jobs: pops, splashes, chops, a chime when something's done.
+// Little sound effects for the hands-on jobs: pops, splashes, chops, a chime when something's done,
+// and the things you can tap around the centre and the park (a quacking duck, a squeaky toy...).
 // A few players take turns so quick sounds can overlap. Heard everywhere at the same volume, like
 // the barks (it's a diorama).
 
-export type Sfx = 'pop' | 'scrub' | 'splash' | 'whoosh' | 'sparkle' | 'chime' | 'chop' | 'plop' | 'stir' | 'crunch' | 'boing' | 'tap'
+export type Sfx = 'pop' | 'scrub' | 'splash' | 'whoosh' | 'sparkle' | 'chime' | 'chop' | 'plop' | 'stir' | 'crunch' | 'boing' | 'tap' | 'quack' | 'squeak' | 'chirp' | 'ding' | 'rustle' | 'growl'
 
 const VOLUME: Record<Sfx, number> = {
   pop: 0.5,
@@ -18,7 +19,13 @@ const VOLUME: Record<Sfx, number> = {
   stir: 0.45,
   crunch: 0.6,
   boing: 0.45,
-  tap: 0.3
+  tap: 0.3,
+  quack: 0.5,
+  squeak: 0.45,
+  chirp: 0.4,
+  ding: 0.4,
+  rustle: 0.4,
+  growl: 0.5
 }
 const players: Entity[] = []
 let next = 0

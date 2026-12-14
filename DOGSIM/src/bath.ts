@@ -289,3 +289,8 @@ function bathSystem(dt: number) {
     setScale(p.e, s, s, s)
   }
 }
+
+/** The rubber duck (you can tap it). */
+export function bathDuck() {
+  return duck
+}

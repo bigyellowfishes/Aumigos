@@ -16,8 +16,8 @@ import { PUPS, shownHeight } from './pups'
 // Caramelo, a vira-lata caramelo, lives in the park, so there's always someone to play with. Tap him
 // while one of your pups is up here and they have a play-date.
 //
-// Other players up in the park show here too, with their pups. Tap one of their pups to offer a
-// play-date; they get a little Yes / Not now card. If they say yes, both pups bound over and play.
+// Other players up in the park show here too, with their pups. Tap one of them (or one of their pups)
+// to offer a play-date; they get a little Yes / Not now card. If they say yes, both pups bound over and play.
 // If someone leaves halfway through, Caramelo runs over and finishes the play-date.
 
 // ---------------------------------------------------------------- messages
@@ -307,7 +307,20 @@ function parkTap(cam: { x: number; y: number; z: number }, dir: { x: number; y: 
     else sayCaramelo(t('Woof! Your pups are busy.', 'Au! Seus filhotes estão ocupados.'))
     return true
   }
-  // another player's pup
+  // another player (tap the person): ask them for a play-date with one of their pups
+  for (const [addr, peer] of peers) {
+    const pp = peer.pose.pups[0]
+    if (!pp || rayHit(cam, dir, peer.x, PARK_Y + 0.34, peer.z, 0.24) <= 0) continue
+    const mine = parkPups()
+    if (!mine.length) {
+      sayCaramelo(t(`Bring a pup up to play with ${pp.n}!`, `Traga um filhote para brincar com ${pp.n}!`))
+      return true
+    }
+    void room.send('playAsk', { to: addr, json: JSON.stringify({ fromName: getPlayer()?.name ?? t('A friend', 'Um amigo'), pup: mine[0].name, theirPup: pp.n }) })
+    sayCaramelo(t(`Asked ${peer.pose.name} if ${pp.n} wants to play...`, `Perguntei a ${peer.pose.name} se ${pp.n} quer brincar...`))
+    return true
+  }
+  // ...or one of their pups
   for (const [addr, peer] of peers) {
     for (let i = 0; i < peer.pups.length; i++) {
       const pp = peer.pose.pups[i]

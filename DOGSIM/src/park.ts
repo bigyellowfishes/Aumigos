@@ -3,16 +3,13 @@ import { FLOOR_Y } from './config'
 import { group, model, setBuildRoot, setPos, setRot, setScale } from './parts'
 
 // The park: a floating garden island the size of all four rooms together (2 x 2), sitting above the
-// building. It is built in world coordinates, centred on the building centre. You get here by
-// stepping on the arrow tile in the corner of any room nearest the middle of the building; the
-// little house marker on the centre plaza takes you back down.
+// building. It is built in world coordinates, centred on the building centre. The Go to Park button
+// brings you up here, and Go home takes you back down. A birdbath stands in the middle of the plaza.
 
 export const PARK_HALF = 3.2
 export const PARK_MIN = 8 - PARK_HALF
 export const PARK_MAX = 8 + PARK_HALF
 export const PARK_Y = FLOOR_Y + 2.4 // top of the lawn
-/** The house marker in the middle of the plaza: step on it to go back down. */
-export const PARK_HOME = { x: 8, z: 8, r: 0.24 }
 /** Where the vet appears when arriving in the park. */
 export const PARK_ARRIVE = { x: 7.45, z: 7.45 }
 
@@ -20,6 +17,7 @@ export type ParkRect = { x0: number; x1: number; z0: number; z1: number }
 export const PARK_OBSTACLES: ParkRect[] = []
 
 let root: Entity
+let birdbath: Entity
 const butterflies: { e: Entity; cx: number; cz: number; r: number; speed: number; phase: number; h: number }[] = []
 
 const Y = PARK_Y
@@ -31,6 +29,10 @@ function block(x: number, z: number, half: number) {
 
 export function getParkRoot() {
   return root
+}
+
+export function parkBirdbath() {
+  return birdbath
 }
 
 /** Shows or hides the whole park. */
@@ -57,6 +59,9 @@ export function buildPark() {
     block(x, z, 0.16) // tree trunks
   }
   PARK_OBSTACLES.push({ x0: 9.6 - 0.5, x1: 9.6 + 0.5, z0: 8.95 - 0.38, z1: 8.95 + 0.38 }) // pond
+  // the birdbath in the middle of the plaza
+  birdbath = model(undefined, 'birdbath.glb', [8, Y, 8])
+  block(8, 8, 0.2)
   bench(6.55, 7.35, 90)
   bench(8.55, 10.55, 180)
 

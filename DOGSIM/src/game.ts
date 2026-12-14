@@ -31,7 +31,9 @@ import {
   isFirstPerson,
   setFirstPerson
 } from './camera'
-import { getParkRoot, PARK_ARRIVE, PARK_HOME, PARK_Y, showPark } from './park'
+import { getParkRoot, PARK_ARRIVE, PARK_Y, parkBirdbath, showPark } from './park'
+import { clearStationFaces, faceUnderRay, setStationFaces, Station, StationKind, stationOf, stationRoom, STATIONS, stationUnderRay, toyBasket } from './stations'
+import { buildTouchables, poke, touchUnderRay } from './touch'
 import { buildDog, buildVet, dressAsPlayer, DogModel, playerLook, tintVetAsPlayer, EYE_SCALE_VET, playBark, playPupClip, setPupBreed, VetModel } from './characters'
 import { bowlDistance, Pup, PUPS, randomPup, shownHeight } from './pups'
 import { getPlayer } from '@dcl/sdk/players'
@@ -76,8 +78,8 @@ import { followShadow, furnitureShadows } from './shadows'
 import { sfx } from './sfx'
 import { group, model, part, setPos, setRot, setScale, turnTowards, yawTo } from './parts'
 import { BEG_SPOT, BOARD, boardItem, carryItem, CARER_AT_BOWL, CARER_AT_HOB, chopItem, COOK_LOOK, dropIngredient, kitchenWaypoint, overBoard, overPot, POT, stirSpoon, WORKTOP_Y, FOOD_BOWL, resetKitchen, setFoodBowl, SPARE_FOOD_BOWL, SPARE_WATER_BOWL, stirPot, WATER_BOWL } from './kitchen'
-import { BATH_FRONT, BATH_POOL, blowAir, CARER_AT_DRYER, CARER_AT_TUB, DRY, DRY_FRONT, handSpray, holdTool, setHood, soapBubbles } from './bath'
-import { adoptions, arrivals } from './kennels'
+import { bathDuck, BATH_FRONT, BATH_POOL, blowAir, CARER_AT_DRYER, CARER_AT_TUB, DRY, DRY_FRONT, handSpray, holdTool, setHood, soapBubbles } from './bath'
+import { adoptions, arrivals, bounceBalloons } from './kennels'
 import { extraBeds, groundAt, NAP_BEDS, NAP_TOP, napWaypoint, onNapPlatform, showPlaces } from './mainroom'
 import {
   EXITS,
@@ -92,8 +94,7 @@ import {
   ROOM_MAIN,
   ROOM_SCHOOL,
   ROOMS,
-  showRoom,
-  UP_TILE
+  showRoom
 } from './room'
 
 /** Read by the UI. */
@@ -133,7 +134,7 @@ export const hud = {
   mini: null as null | { title: string; hint: string; done: number; total: number; buttons?: string[]; recipe?: { name: string; done: boolean }[] },
   /** A mini game's first-person view: on, stepped out of ('off'), or none to offer. */
   fp: null as null | 'on' | 'off',
-  message: 'Click to walk  ·  Click the pup for pets  ·  Drag sideways to spin  ·  Drag up/down to zoom'
+  message: 'Tap things to use them  ·  Tap a pup for its story  ·  Drag sideways to spin  ·  Drag up/down to zoom'
 }
 
 type P = { x: number; z: number }
@@ -194,6 +195,7 @@ type DogState =
   | 'playdate'
   | 'bedtime'
   | 'dinner'
+  | 'introduce'
 
 /** The actions in the pup's menu. */
 export type DogAction = 'Pet' | 'Sit' | 'Follow' | 'Wash' | 'Eat' | 'Drink' | 'Play' | 'Sleep' | 'Learn' | 'Agility'
@@ -225,8 +227,6 @@ let vetExitDir = 0 // +1 / -1 while the vet walks to the right / left exit to ch
 let inPark = false
 let parkReturnRoom = ROOM_MAIN // the room to go back down to
 let parkTimer = 0 // counts down while the camera glides; then the space left behind is hidden
-let upArmed = false // the up-arrow only fires once the vet has stepped off it and back on
-let homeArmed = false
 
 /** Where the vet's walking checks happen: the current room, or the park. */
 function vetSpace() {
@@ -241,7 +241,6 @@ function goUpToPark() {
   vetExitDir = 0
   parkReturnRoom = getCurrentRoom()
   inPark = true
-  homeArmed = false
   showPark(true)
   flyToPark()
   parkTimer = PARK_FLY_SECONDS
@@ -268,7 +267,6 @@ function goUpToPark() {
 /** Step on the little house in the park: glide back down to the room you came from. */
 function goDownToRoom() {
   inPark = false
-  upArmed = false
   showRoom(parkReturnRoom)
   flyToRoom()
   parkTimer = PARK_FLY_SECONDS
@@ -346,8 +344,8 @@ function setRoomParent(e: Entity, room: number) {
 function dogGoThroughDoor(toRoom: number, dt: number): boolean {
   if (dogRoom === toRoom) return true
   if (dogRoom === PARK_SPACE) {
-    // Up in the park: trot to the little house and hop back down to the room it came up from.
-    const home = { x: PARK_HOME.x, z: PARK_HOME.z }
+    // Up in the park: trot to where you come up, and hop back down to the room it came up from.
+    const home = { x: PARK_ARRIVE.x, z: PARK_ARRIVE.z }
     const moved = stepTowards(dogPos, home, DOG_TROT_SPEED * dt, DOG_R, true)
     dogSpeed = DOG_TROT_SPEED
     if (moved > 0) {
@@ -1117,6 +1115,8 @@ export function setupGame() {
   })
   buildProps()
   buildPawPrints()
+  // things to tap around the rooms and the park, just for fun
+  buildTouchables({ duck: bathDuck(), basket: toyBasket(), birdbath: parkBirdbath(), bounceBalloons })
   engine.addSystem(inputSystemUpdate)
   engine.addSystem(vetSystem)
   engine.addSystem(dogSystem)
@@ -1221,32 +1221,51 @@ function inputSystemUpdate(dt: number) {
 }
 
 let devTapDir: P3 | null = null
+let devTapFrom: P3 | null = null
 /** Dev/tests: a tap on the floor at (x, z) in the current room's frame, through the real tap code. */
-export function devTapAt(x: number, z: number) {
+export function devTapAt(x: number, z: number, y = FLOOR_Y) {
   const cam = getCameraPosition()
-  const v = { x: x - cam.x, y: FLOOR_Y - cam.y, z: z - cam.z }
+  const v = { x: x - cam.x, y: y - cam.y, z: z - cam.z }
   const L = Math.hypot(v.x, v.y, v.z)
   devTapDir = { x: v.x / L, y: v.y / L, z: v.z / L }
   handleClick()
   devTapDir = null
 }
 
+/** Dev/tests: a tap straight down onto a point (x, y, z) from just above it. */
+export function devTapPoint(x: number, y: number, z: number) {
+  devTapFrom = { x, y: y + 1.5, z }
+  devTapDir = { x: 0, y: -1, z: 0 }
+  handleClick()
+  devTapDir = null
+  devTapFrom = null
+}
+
 function handleClick() {
-  escort = null
-  pendingNeed = null
   const worldDir = devTapDir ? { x: 0, y: -1, z: 0 } : PrimaryPointerInfo.getOrNull(engine.RootEntity)?.worldRayDirection
   if (!worldDir || isTurning()) return
   // Work in the room frame, like everything else.
   const dir = devTapDir ?? worldDirToRoomFrame(worldDir)
-  const cam = getCameraPosition()
+  const cam = devTapFrom ?? getCameraPosition()
+  const ray = { cam, dir }
+  const here = vetSpace()
 
-  // Up in the park, Caramelo and other players' pups take taps first.
+  // Up in the park, Caramelo, the people and their dogs take taps first.
   if (inPark) for (const h of parkTapHandlers) if (h(cam, dir)) return
   // A bath in progress takes taps on its pup's spots, whichever pup you were looking at.
   const washing = slots.find((sl) => stateOf(sl) === 'wash')
   if (washing) focusPup(washing)
+  // A pup's face over a thing: off you both go to it.
+  const face = !inPark && !washing && !isFirstPerson() ? faceUnderRay(ray, here) : null
+  if (face) {
+    const i = shownFaces[face.kind]?.[face.k]
+    if (i !== undefined) {
+      useStation(face.kind, i)
+      return
+    }
+  }
   // Otherwise, which pup did the click land on? (The nearest one along the ray.)
-  else {
+  if (!washing) {
     let best: Slot | null = null
     let bestAlong = Infinity
     for (const sl of slots) {
@@ -1287,12 +1306,6 @@ function handleClick() {
       const spot = want ? spotUnderRay({ x: cam.x, y: cam.y, z: cam.z }, dir, want) : -1
       if (washTap(spot, onPup)) return
     }
-    // In your arms: a tap right on the pup puts it down (a smaller target, so walking still works).
-    const r2 = dogTop() * 0.45
-    if (dogState === 'carried' && px * px + py * py + pz * pz < r2 * r2) {
-      putDown()
-      return
-    }
     if (onPup && dogState !== 'carried') {
       if (!dogInRoom()) return
       // your own pup tucked up in bed: a tap wakes it, and it follows you again
@@ -1308,62 +1321,58 @@ function handleClick() {
       // having dinner made (use the cooking buttons), or eating it
       if (dogState === 'dinner' || dogState === 'eat') return
       if (dogState === 'ready') openMatch()
+      // its profile: its life story, a cuddle, a sit
       else openMenu()
       return
     }
   }
 
-  // in first person you're busy at the mini game: no walking off with a stray tap
+  // in first person you're busy at the mini game
   if (isFirstPerson()) return
-  // nor in the middle of a job: you're walked to it (see goToTask). (Up in the Park you can always
-  // walk, so you're never stuck up there.)
-  if (taskSpot() && !inPark) return
   // nor while holding a treat out for the Sit lesson (a tap there gives the treat)
   if (treatAt && time - lureSeen < 0.25) return
 
-  if (inPark) {
-    // Up in the park: just walk to where the ray meets the lawn.
-    if (dir.y >= -0.001) return
-    const t = (PARK_Y - cam.y) / dir.y
-    const hit = nearestFree(cam.x + dir.x * t, cam.z + dir.z * t, VET_R, PARK_SPACE)
-    stopPetting()
-    closeMenu()
-    hud.selected = false
-    vetTarget = hit
-    showMarker(hit.x, hit.z, PARK_Y)
+  // One of the things in the room. With faces over it: the first pup's job. Otherwise just for fun.
+  const item = !inPark ? stationUnderRay(ray, here) : null
+  const fun = touchUnderRay(ray, here)
+  if (item && !(fun?.tc.small && fun.along < item.along + 0.3)) {
+    const waiting = shownFaces[item.st.kind] ?? []
+    if (waiting.length) {
+      useStation(item.st.kind, waiting[0])
+      return
+    }
+  }
+  if (fun) {
+    poke(fun.tc)
+    if (inPark) parkHold = 1.5
     return
   }
 
-  // Otherwise walk to where the ray meets the floor (or the top of the nap platform).
-  if (dir.y >= -0.001) return
-  let t = (FLOOR_Y - cam.y) / dir.y
-  if (getCurrentRoom() === ROOM_MAIN) {
-    const tTop = (NAP_TOP - cam.y) / dir.y
-    if (onNapPlatform(cam.x + dir.x * tTop, cam.z + dir.z * tTop)) t = tTop
-  }
+  if (inPark || dir.y >= -0.001) return
+  // An arrow on the floor at a doorway: through to the room next door.
+  const t = (FLOOR_Y - cam.y) / dir.y
   const fx = cam.x + dir.x * t
   const fz = cam.z + dir.z * t
-  stopPetting()
-  closeMenu()
-  hud.selected = false
-
-  // Clicked the middle of an open edge? Walk over and cross into the neighbouring room.
-  vetExitDir = 0
+  // In the Follow lesson: a glowing paw mark, to walk to (your student at your heels).
+  if (here === ROOM_SCHOOL && slots.some((sl) => stateOf(sl) === 'learn' && withPup(sl, () => lessonPhase === 'follow'))) {
+    const m = FOLLOW_MARKS.find((p) => (fx - p.x) ** 2 + (fz - p.z) ** 2 < 0.4 * 0.4)
+    if (m) {
+      walkTo(m, true)
+      showMarker(m.x, m.z)
+      return
+    }
+  }
   for (const [exit, d] of [
     [EXITS.left, -1],
     [EXITS.right, 1]
   ] as [{ x: number; z: number }, number][]) {
     if ((fx - exit.x) ** 2 + (fz - exit.z) ** 2 < EXITS.reach * EXITS.reach) {
-      vetExitDir = d
-      vetTarget = { x: exit.x, z: exit.z }
-      showMarker(exit.x, exit.z)
+      if (busyWithJob()) return
+      goToRoom(neighbour(getCurrentRoom(), d))
       return
     }
   }
-
-  const hit = nearestFree(fx, fz, VET_R)
-  vetTarget = hit
-  showMarker(hit.x, hit.z)
+  // (just the floor: nothing to do there. You go where things are, not where you click.)
 }
 
 // ---------------------------------------------------------------- going along with the pup
@@ -1400,12 +1409,13 @@ function onItsWay() {
 }
 
 // ---------------------------------------------------------------- pups keep their own space
-// Pups never stand inside one another: any two that get too close are eased apart. A pup that's
-// busy with something in its spot (napping, in the bath, at a lesson, eating, waiting for a family)
-// holds its ground and the other one steps round it.
+// Pups walk straight through one another when they need to (no bumping or getting stuck on each
+// other on the way somewhere). Only once two have stopped, overlapping, do they gently shuffle
+// apart. A pup that's busy with something in its spot (napping, in the bath, at a lesson, eating,
+// waiting for a family) holds its ground and the other one steps aside.
 
 /** States where a pup stays exactly where it is (the other pup gives way). */
-const HOLDS_GROUND: DogState[] = ['nap', 'wash', 'learn', 'eat', 'dinner', 'ready', 'agility', 'leave', 'arrive', 'petted', 'wait', 'playdate']
+const HOLDS_GROUND: DogState[] = ['nap', 'wash', 'learn', 'eat', 'dinner', 'ready', 'agility', 'leave', 'arrive', 'petted', 'wait', 'playdate', 'introduce']
 
 function separatePups(dt: number) {
   const list = slots.map((sl) =>
@@ -1417,10 +1427,12 @@ function separatePups(dt: number) {
       // about half its length: pups are longer than they are wide
       r: dogTop() * 0.45 + 0.04,
       fixed: (HOLDS_GROUND.includes(dogState) && !(dogState === 'eat' && !atBowl)) || (dogState === 'drink' && atBowl),
-      skip: dogState === 'away' || dogState === 'carried' || !dogVisible() || dogY > groundIn(dogRoom, dogPos.x, dogPos.z) + 0.12
+      // (on its way somewhere: it passes through, nobody gets pushed)
+      skip: dogState === 'away' || dogState === 'carried' || !dogVisible() || dogY > groundIn(dogRoom, dogPos.x, dogPos.z) + 0.12 || (dogMoving && shuffleT <= 0)
     }))
   )
-  const ease = Math.min(1, dt * 30)
+  // gently: a little shuffle apart, never a shove
+  const ease = Math.min(1, dt * 2.5)
   for (let i = 0; i < list.length; i++)
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i]
@@ -1453,7 +1465,7 @@ function separatePups(dt: number) {
           dogPos.x = nx
           dogPos.z = nz
           // a standing pup that gets eased aside steps aside (walks), rather than gliding
-          if (push * k > 0.002) {
+          if (push * k > 0.0004) {
             shuffleT = 0.25
             shuffleYaw = yawTo(sign * dx, sign * dz)
           }
@@ -1483,8 +1495,8 @@ export function devPupGap() {
 //   2. choose its family (this first home always sticks);
 //   3. the next pup is muddy and hungry: a bath, then dinner.
 // One pup at a time until it's done. Steps (saved, so a reload carries on):
-//   0 waiting for pup 1 · 1 cuddle it · 2 find it a home · 3 waiting for pup 2 · 4 bath and dinner
-//   5 well done (a few seconds) · 99 done.
+//   0 waiting for pup 1 · 1 cuddle it · 2 find it a home · 3 waiting for pup 2 · 4 bath (the map: the
+//   bath is in another room) and dinner · 5 well done, and how to get about (a few seconds) · 99 done.
 
 const TUT_DONE = 99
 let tutTimer = 0
@@ -1544,7 +1556,7 @@ function tutorialSystem(dt: number) {
         setTutorial(2)
         break
       }
-      hud.tip = tl(`Say hello to ${p.name}! Tap ${p.name}, then choose Cuddle.`, `Diga oi para ${p.name}! Toque em ${p.name} e escolha Carinho.`)
+      hud.tip = tl(`Say hello to ${p.name}! Tap ${p.name} to read their story, then press Cuddle.`, `Diga oi para ${p.name}! Toque em ${p.name} para ler a história e aperte Carinho.`)
       break
     case 2:
       if (!p || p.state === 'leave') {
@@ -1553,7 +1565,7 @@ function tutorialSystem(dt: number) {
       }
       hud.tip = hud.match
         ? tl(`Read what each family is like, and choose the one that suits ${p.name} best.`, `Veja como é cada família e escolha a que combina mais com ${p.name}.`)
-        : tl(`${p.name} is ready for a new home! Tap ${p.name} to meet the families.`, `${p.name} está pronto para um novo lar! Toque em ${p.name} para conhecer as famílias.`)
+        : tl(`${p.name} is ready for a new home! Tap ${p.name}'s face over the Adoptions door to meet the families.`, `${p.name} está pronto para um novo lar! Toque no rostinho de ${p.name} na porta das Adoções para conhecer as famílias.`)
       break
     case 3:
       hud.tip = tl('Lovely work! Here comes your next pup...', 'Muito bem! Aí vem o próximo filhote...')
@@ -1562,16 +1574,22 @@ function tutorialSystem(dt: number) {
       if (!p) break
       if (!p.needs.length) {
         setTutorial(5)
-        tutTimer = 6
+        tutTimer = 9
         sfx('chime')
         break
       }
+      // the bath is in another room: this is where the map comes in
       hud.tip = p.needs.includes('Wash')
-        ? tl(`${p.name} is muddy! Tap the bubbles on ${p.name}'s card to give them a bath.`, `${p.name} está sujinho! Toque nas bolhas no cartão de ${p.name} para dar banho.`)
-        : tl(`Now ${p.name} is hungry. Tap the bowl to make their dinner.`, `Agora ${p.name} está com fome. Toque na tigela para fazer o jantar.`)
+        ? p.state === 'wash'
+          ? tl(`Off to the Bathroom! You'll walk through the doorway together.`, `Para o Banheiro! Vocês passam pela porta juntos.`)
+          : tl(
+              `${p.name} is muddy! Your centre has four rooms, one in each quarter (see the map). Tap ${p.name}'s face on the map to go to the Bathroom.`,
+              `${p.name} está sujinho! O centro tem quatro salas, uma em cada canto (veja o mapa). Toque no rostinho de ${p.name} no mapa para ir ao Banheiro.`
+            )
+        : tl(`Now ${p.name} is hungry. See ${p.name}'s face over the kitchen? Tap it to cook dinner.`, `Agora ${p.name} está com fome. Viu o rostinho de ${p.name} sobre a cozinha? Toque nele para fazer o jantar.`)
       break
     case 5:
-      hud.tip = tl("You're a natural! Keep caring for your pups and finding them homes.", 'Você leva jeito! Continue cuidando dos filhotes e encontrando lares para eles.')
+      hud.tip = tl("You're a natural! Tap the arrows on the floor or the map to get about, and tap things around the rooms to see what they do.", 'Você leva jeito! Use as setas no chão ou o mapa para andar pelo centro, e toque nas coisas das salas para ver o que acontece.')
       tutTimer -= dt
       if (tutTimer <= 0) setTutorial(TUT_DONE)
       break
@@ -1623,6 +1641,513 @@ function needsToShow(): Trait[] {
   return now ? openNeeds.filter((t) => t.need !== now) : openNeeds
 }
 
+// ---------------------------------------------------------------- faces over the things
+// Each pup that needs something shows its face over the thing that does it: the kitchen, the water
+// bowl, the beds, the toy basket, the bath, the Puppy School mat, the Agility Course (and the
+// Adoptions door once it's ready for a home). Tap a face, or the thing, and you and the pup head
+// over and get on with it. The map shows the faces in the other rooms, and the Go to Park button
+// the pups who'd like a walk.
+
+/** Busy with a job, or not around: its face doesn't show. */
+const ON_A_JOB: DogState[] = ['away', 'arrive', 'leave', 'carried', 'wash', 'learn', 'agility', 'dinner', 'eat', 'drink', 'bedtime', 'nap', 'play', 'playdate', 'introduce', 'petted']
+
+/** Every face waiting over a thing: whose (slot index and breed) and which thing. */
+export function waitingFaces(): { i: number; id: string; name: string; kind: StationKind }[] {
+  const out: { i: number; id: string; name: string; kind: StationKind }[] = []
+  slots.forEach((sl, i) =>
+    withPup(sl, () => {
+      if (!dog.pup) return
+      if (dogState === 'ready') {
+        if (dogRoom === ROOM_MAIN) out.push({ i, id: dog.pup.id, name: hud.name, kind: 'Home' })
+        return
+      }
+      if (ON_A_JOB.includes(dogState)) return
+      for (const t of needsToShow()) if (t.need !== 'Pet' && t.need !== 'Sit') out.push({ i, id: dog.pup.id, name: hud.name, kind: t.need })
+    })
+  )
+  return out
+}
+
+/** The faces shown over each thing this frame, as slot indexes (to know whose face was tapped). */
+const shownFaces: Partial<Record<StationKind, number[]>> = {}
+
+function stationFacesStep() {
+  for (const k of Object.keys(shownFaces)) delete shownFaces[k as StationKind]
+  if (inPark || isFirstPerson() || hud.mini || hud.match) {
+    clearStationFaces()
+    return
+  }
+  const all = waitingFaces()
+  for (const st of STATIONS) {
+    const mine = all.filter((f) => f.kind === st.kind)
+    shownFaces[st.kind] = mine.map((f) => f.i)
+    setStationFaces(
+      st.kind,
+      mine.map((f) => f.id)
+    )
+  }
+}
+
+/** A job in progress needs you (a bath, cooking, the Sit lesson): you can't wander off to another. */
+function busyWithJob() {
+  const t = taskSpot()
+  if (!t) return false
+  const who = slots.find((sl) => ['wash', 'dinner', 'learn'].includes(stateOf(sl)))
+  if (who) hud.message = withPup(who, () => tl(`Let's finish with ${hud.name} first!`, `Vamos terminar com ${hud.name} primeiro!`))
+  return true
+}
+
+/**
+ * You tapped a pup's face over a thing (or the thing itself, or a need on its profile): you and the
+ * pup go there and get on with it. The pup heads over by itself for the bowls, the beds, the bath and
+ * the agility course, and you walk along the room's set path (through the rooms if need be). For a
+ * lesson you fetch it and carry it to Puppy School; for a game of ball you meet at the toy basket.
+ */
+export function useStation(kind: StationKind, i: number) {
+  const sl = slots[i]
+  if (!sl || isFirstPerson() || hud.mini || hud.match) return
+  if (kind === 'Walk') {
+    goToPark()
+    return
+  }
+  if (inPark) return
+  if (busyWithJob()) return
+  focusPup(sl)
+  closeMenu()
+  hud.selected = true
+  escort = null
+  pendingNeed = null
+  approach = null
+  const st = stationOf(kind)
+  if (kind === 'Home') {
+    if (dogState !== 'ready') return
+    sfx('tap')
+    if (st) travelTo(st.room, st.carer)
+    openMatch()
+    return
+  }
+  if (!dogInRoom() || dogState === 'carried') return
+  sfx('tap')
+  const need = kind as NeedKind
+  // a cuddle, a sit, a lesson: you go to the pup first
+  if (need === 'Pet' || need === 'Sit' || need === 'Learn') {
+    if (need === 'Pet' && dogRoom === vetSpace()) {
+      doAction('Pet')
+      return
+    }
+    approach = { sl, kind: need as DogAction, t: 0 }
+    return
+  }
+  // a game of ball: meet at the toy basket (it comes over to you)
+  if (need === 'Play' && st) {
+    if (dogRoom !== st.room) {
+      approach = { sl, kind: 'Play', t: 0 }
+      return
+    }
+    if (dogState !== 'follow') {
+      dogState = 'follow'
+      dogTimer = 0
+    }
+    say(tl('Ball?!', 'Bolinha?!'), 1.2)
+    ballCall = { sl, t: 0 }
+    travelTo(st.room, st.carer)
+    return
+  }
+  // the rest: it heads over by itself, and you go along
+  doAction(need as DogAction)
+  // (you walk to the thing along your own path, rather than trailing behind the pup)
+  escort = null
+  if (needNow() !== need) return // a polite no (it doesn't need it), or someone's using it
+  if (st) travelTo(st.room, st.carer)
+}
+
+// ---------------------------------------------------------------- set paths
+// You don't walk wherever you click: you go where things are, along each room's set path. Routes go
+// straight from thing to thing, or through the middle of the room (its hub) when furniture is in the
+// way, and through the open doorways from room to room.
+
+const HUBS: P[] = [
+  { x: 7.05, z: 7.05 },
+  { x: 8.3, z: 8.2 },
+  { x: 7.4, z: 7.35 },
+  { x: 7.75, z: 8.05 }
+]
+let vetPath: P[] = []
+/** On your way to another room (and where to stand once you're there). */
+let travel: { room: number; then: P | null } | null = null
+/** Going over to a pup to do something with it (a cuddle, a sit, scooping it up for a lesson). */
+let approach: { sl: Slot; kind: DogAction; t: number } | null = null
+/** Waiting at the toy basket for a pup to come and play. */
+let ballCall: { sl: Slot; t: number } | null = null
+
+function segmentClear(a: P, b: P, space: number) {
+  const d = Math.hypot(b.x - a.x, b.z - a.z)
+  const n = Math.ceil(d / 0.1)
+  for (let i = 1; i < n; i++) {
+    const k = i / n
+    if (!isFree(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, VET_R, false, space)) return false
+  }
+  return true
+}
+
+/** Walks you to a spot along the set path (exact: to that very spot, e.g. a doorway). */
+function walkTo(goal: P, exact = false) {
+  const space = vetSpace()
+  const g = exact ? { x: goal.x, z: goal.z } : nearestFree(goal.x, goal.z, VET_R, space)
+  vetPath = []
+  if (space !== PARK_SPACE) {
+    const hub = HUBS[space]
+    const viaHub = !segmentClear(vetPos, g, space) && Math.hypot(vetPos.x - hub.x, vetPos.z - hub.z) > 0.3 && Math.hypot(g.x - hub.x, g.z - hub.z) > 0.3
+    if (viaHub) vetPath.push({ x: hub.x, z: hub.z })
+  }
+  vetPath.push(g)
+  vetTarget = vetPath[0]
+}
+
+/** Where your walk ends (the last spot on the path), or null. */
+function walkGoal(): P | null {
+  return vetPath.length ? vetPath[vetPath.length - 1] : vetTarget
+}
+
+/** Heads for another room through the doorways (the shorter way round), then to a spot there. */
+function travelTo(room: number, then: P | null) {
+  if (inPark) return
+  stopPetting()
+  if (room === getCurrentRoom()) {
+    travel = null
+    if (then) walkTo(then)
+    return
+  }
+  travel = { room, then: then ? { x: then.x, z: then.z } : null }
+  if (vetExitDir !== 0) {
+    // already heading out: carry on the way you were going if it's still the shorter way
+    vetExitDir = 0
+    vetTarget = null
+    vetPath = []
+  }
+}
+
+/** Every frame: on your way through the rooms. */
+function travelStep() {
+  if (!travel) return
+  if (inPark) {
+    travel = null
+    return
+  }
+  if (isTurning() || vetExitDir !== 0) return
+  const here = getCurrentRoom()
+  if (here === travel.room) {
+    // through the doorway: once you've stepped in, on to the spot
+    if (vetTarget) return
+    const then = travel.then
+    travel = null
+    if (then) walkTo(then)
+    return
+  }
+  if (vetTarget && !vetPath.length) return // still stepping in from the last doorway
+  const ahead = (travel.room - here + ROOMS.length) % ROOMS.length
+  const dir = ahead === ROOMS.length - 1 ? -1 : 1
+  walkTo(dir > 0 ? EXITS.right : EXITS.left, true)
+  vetExitDir = dir
+}
+
+/** Every frame: going over to a pup to do something with it. */
+function approachStep(dt: number) {
+  if (!approach) return
+  const a = approach
+  if (!slots.includes(a.sl) || inPark || taskSpot()) {
+    approach = null
+    return
+  }
+  const p = withPup(a.sl, () => ({ room: dogRoom, x: dogPos.x, z: dogPos.z, ok: dogInRoom() && dogState !== 'carried' }))
+  if (!p.ok) {
+    approach = null
+    return
+  }
+  a.t += dt
+  if (a.t > 20) {
+    approach = null
+    return
+  }
+  if (isTurning()) return
+  const here = vetSpace()
+  if (p.room !== here) {
+    if (!travel || travel.room !== p.room) travelTo(p.room, null)
+    return
+  }
+  if (travel) return
+  const d = Math.hypot(vetPos.x - p.x, vetPos.z - p.z)
+  if (d > 0.6) {
+    const k = 0.42 / (d || 1)
+    const goal = { x: p.x + (vetPos.x - p.x) * k, z: p.z + (vetPos.z - p.z) * k }
+    const g = walkGoal()
+    if (!g || Math.hypot(g.x - goal.x, g.z - goal.z) > 0.3) walkTo(goal)
+    return
+  }
+  approach = null
+  vetTarget = null
+  vetPath = []
+  focusPup(a.sl)
+  doAction(a.kind)
+  // scooped up for a lesson: off to Puppy School with it in your arms
+  if (a.kind === 'Learn' && dogState === 'carried') {
+    hud.message = tl(`Off to Puppy School with ${hud.name}!`, `Vamos para a Escolinha com ${hud.name}!`)
+    travelTo(ROOM_SCHOOL, TEACHER_SPOT)
+  } else if (a.kind === 'Learn' && dogState === 'learn') travelTo(ROOM_SCHOOL, TEACHER_SPOT)
+}
+
+/** Every frame: at the toy basket, waiting for the pup to come and play. */
+function ballCallStep(dt: number) {
+  if (!ballCall) return
+  const b = ballCall
+  ballCall.t += dt
+  const p = slots.includes(b.sl) ? withPup(b.sl, () => ({ room: dogRoom, x: dogPos.x, z: dogPos.z, st: dogState })) : null
+  if (!p || p.st !== 'follow' || inPark || b.t > 15) {
+    ballCall = null
+    return
+  }
+  if (travel || vetTarget || isTurning() || p.room !== vetSpace()) return
+  if (Math.hypot(vetPos.x - p.x, vetPos.z - p.z) > 1.1 && b.t < 6) return
+  ballCall = null
+  focusPup(b.sl)
+  doAction('Play')
+}
+
+/** Taps a pup's face or a thing would start: on hold while you're coming through a doorway. */
+function routeBusy() {
+  return isTurning() || parkTimer > 0
+}
+
+/** Up to the park (from the Go to Park button), with any pups who'd like a walk. */
+export function goToPark() {
+  if (inPark || routeBusy() || isFirstPerson() || hud.mini || hud.match) return
+  if (busyWithJob()) return
+  travel = null
+  approach = null
+  ballCall = null
+  escort = null
+  pendingNeed = null
+  vetPath = []
+  vetTarget = null
+  vetExitDir = 0
+  const here = getCurrentRoom()
+  let k = 0
+  for (const sl of slots)
+    withPup(sl, () => {
+      if (!dog.pup || dogState === 'follow' || !needs('Walk')) return
+      if (!['idle', 'walk', 'listen', 'sit', 'happy', 'wait'].includes(dogState)) return
+      dogState = 'follow'
+      dogTimer = 0
+      if (dogRoom !== here) {
+        // (from another room: it trots over and catches up)
+        dogRoom = here
+        const at = nearestFree(vetPos.x - 0.4 - (k % 2) * 0.3, vetPos.z - 0.4 - Math.floor(k / 2) * 0.3, DOG_R, here)
+        dogPos.x = at.x
+        dogPos.z = at.z
+        dogY = groundIn(here, at.x, at.z)
+        k++
+      }
+      say(tl('Walkies!', 'Passeio!'), 1.2)
+    })
+  sfx('whoosh')
+  goUpToPark()
+}
+
+/** Back down from the park (the Go home button, or a room on the map). */
+export function goHome(room = parkReturnRoom) {
+  if (!inPark || parkTimer > 0) return
+  endIntroduce()
+  vetPath = []
+  vetTarget = null
+  parkReturnRoom = room
+  sfx('whoosh')
+  goDownToRoom()
+}
+
+/** Somewhere on the map: walk there through the rooms (or, from the park, go home to it). */
+export function goToRoom(room: number) {
+  if (inPark) {
+    goHome(room)
+    return
+  }
+  if (routeBusy() || isFirstPerson() || hud.mini || hud.match) return
+  if (busyWithJob()) return
+  approach = null
+  ballCall = null
+  escort = null
+  pendingNeed = null
+  closeMenu()
+  if (room === getCurrentRoom()) return
+  sfx('tap')
+  travelTo(room, { x: HUBS[room].x, z: HUBS[room].z })
+}
+
+// A stroll in the park: once you're up there you wander round the plaza on the park's path, your
+// pups at your heels, until you stop to do something.
+const STROLL: P[] = [
+  { x: 7.15, z: 7.0 },
+  { x: 8.15, z: 6.75 },
+  { x: 9.05, z: 7.2 },
+  { x: 8.85, z: 8.15 },
+  { x: 8.3, z: 9.4 },
+  { x: 7.3, z: 9.25 },
+  { x: 6.95, z: 8.25 }
+]
+let strollK = 0
+let strollWait = 2
+
+function strollStep(dt: number) {
+  if (!inPark || parkTimer > 0) return
+  const stopped = vetTarget || wantsToPet || petTimer >= 0 || hud.menu || introducing || parkHold > 0 || slots.some((sl) => stateOf(sl) === 'playdate')
+  if (parkHold > 0) parkHold -= dt
+  if (stopped) {
+    strollWait = Math.max(strollWait, 2.5)
+    return
+  }
+  strollWait -= dt
+  if (strollWait > 0) return
+  // on to the nearest point ahead on the loop
+  let best = 0
+  let bestD = Infinity
+  STROLL.forEach((p, k) => {
+    const d = Math.hypot(p.x - vetPos.x, p.z - vetPos.z)
+    if (d < bestD) {
+      bestD = d
+      best = k
+    }
+  })
+  strollK = bestD < 0.3 ? (best + 1) % STROLL.length : best
+  walkTo(STROLL[strollK])
+  strollWait = 0.8 + Math.random() * 2.2
+}
+
+/** Up in the park: something's caught your eye, so you stand still a moment. */
+let parkHold = 0
+
+/** A button on a pup's profile: a cuddle, a sit, a game of ball (in the park), or meeting families. */
+export function bioAction(i: number, what: 'Pet' | 'Sit' | 'Play' | 'Home') {
+  const sl = slots[i]
+  if (!sl) return
+  focusPup(sl)
+  if (what === 'Home') {
+    useStation('Home', i)
+    return
+  }
+  if (inPark || dogRoom === vetSpace()) {
+    if (what === 'Pet' && !inPark) {
+      useStation('Pet', i)
+      return
+    }
+    doAction(what)
+    return
+  }
+  useStation(what, i)
+}
+
+/** What the map shows: the room you're in (-1 up in the park), and the faces waiting in each room. */
+export function mapInfo() {
+  const faces = waitingFaces()
+  // a cuddle or a sit happens wherever the pup is: those show in its room
+  const here: { i: number; id: string; name: string; kind: StationKind; room: number }[] = []
+  slots.forEach((sl, i) =>
+    withPup(sl, () => {
+      if (!dog.pup || ON_A_JOB.includes(dogState) || dogState === 'ready' || dogRoom === PARK_SPACE) return
+      for (const t of needsToShow()) if (t.need === 'Pet' || t.need === 'Sit') here.push({ i, id: dog.pup.id, name: hud.name, kind: t.need, room: dogRoom })
+    })
+  )
+  return {
+    here: inPark ? -1 : getCurrentRoom(),
+    going: travel ? travel.room : -1,
+    rooms: ROOMS.map((r, k) => ({ room: k, faces: [...faces.filter((f) => stationRoom(f.kind) === k), ...here.filter((f) => f.room === k)] })),
+    walks: faces.filter((f) => f.kind === 'Walk'),
+    busy: !!taskSpot()
+  }
+}
+
+/** Dev/tests: where you're heading (path, doorway trip). */
+export function devRoute() {
+  return { path: vetPath.map((p) => ({ ...p })), target: vetTarget, travel: travel ? { ...travel } : null, approach: approach ? approach.kind : null, ball: !!ballCall, exit: vetExitDir }
+}
+
+// ---------------------------------------------------------------- introductions at the park
+// A play-date with a stranger's dog starts with an introduction: the two pups are led closer a step
+// at a time while you read their body language. Step closer while they're relaxed and they become
+// friends; rush it and they squabble. The game itself is in parkmeet.ts; this is the pup's side.
+
+let introducing = false
+const introAt = new Map<number, { x: number; z: number; fx: number; fz: number; mood: 'calm' | 'unsure' | 'stiff' | 'fight' }>()
+
+/** Picks one of your pups up here for an introduction (the one you've got selected, if free). */
+export function claimIntroPup(): { id: number; name: string; breed: string; shy: boolean } | null {
+  if (!inPark) return null
+  const free = slots.filter((sl) => withPup(sl, () => dogRoom === PARK_SPACE && ['follow', 'idle', 'walk', 'listen', 'sit', 'happy'].includes(dogState)))
+  const pick = free.includes(cur) ? cur : free[0]
+  if (!pick) return null
+  introducing = true
+  closeMenu()
+  return withPup(pick, () => {
+    dogState = 'introduce'
+    dogTarget = null
+    return { id: pick.id, name: hud.name, breed: dog.pup.id, shy: traits.some((t) => t.id === 'shy') }
+  })
+}
+
+/** Where the pup stands (and faces) during the introduction, and how it's feeling. */
+export function setIntroPup(id: number, x: number, z: number, fx: number, fz: number, mood: 'calm' | 'unsure' | 'stiff' | 'fight') {
+  introAt.set(id, { x, z, fx, fz, mood })
+}
+
+/** Something the pup says during the introduction. */
+export function introSay(id: number, text: string) {
+  const sl = slots.find((x) => x.id === id)
+  if (sl) withPup(sl, () => say(text, 1.4))
+}
+
+/** Where you stand during the introduction. */
+export function introCarer(x: number, z: number) {
+  const g = walkGoal()
+  if (!g || Math.hypot(g.x - x, g.z - z) > 0.08) walkTo({ x, z })
+}
+
+/** Where your pup is right now (by its id). */
+export function introPupPos(id: number) {
+  const sl = slots.find((x) => x.id === id)
+  return sl ? withPup(sl, () => ({ x: dogPos.x, z: dogPos.z })) : null
+}
+
+/** The introduction's over: friends (on to a play-date), a squabble, or called off. */
+export function finishIntro(id: number, outcome: 'friends' | 'fight' | 'cancel', friend: string, at: P) {
+  introducing = false
+  introAt.delete(id)
+  const sl = slots.find((x) => x.id === id)
+  if (!sl) return
+  withPup(sl, () => {
+    if (dogState !== 'introduce') return
+    if (outcome === 'friends') {
+      dogState = 'playdate'
+      playTimer = 8
+      playAt = { x: at.x, z: at.z }
+      playFriend = friend
+      heartTimer = 0.4
+      say(tl('Friends!', 'Amigos!'), 1.4)
+      return
+    }
+    dogState = 'follow'
+    dogTimer = 0
+    if (outcome === 'fight') say(tl('Hmph!', 'Hunf!'), 1.4)
+  })
+}
+
+function endIntroduce() {
+  for (const id of introAt.keys()) finishIntro(id, 'cancel', '', { x: 8, z: 8 })
+  introducing = false
+}
+
+/** Dev/tests: is an introduction on? */
+export function devIntroducing() {
+  return introducing
+}
+
 /** The pups with open needs, for the cards on screen. */
 export function needCards() {
   const out: { i: number; id: string; name: string; needs: NeedKind[]; busy: boolean }[] = []
@@ -1645,8 +2170,13 @@ export function needCards() {
   return out
 }
 
-/** Starts the job for one of a pup's needs (from its card). */
+/** Starts the job for one of a pup's needs (from its profile): the same as tapping its face over the thing. */
 export function startNeed(i: number, need: NeedKind) {
+  useStation(need, i)
+}
+
+/** The old way (still used for a pup's need when it's in another room and nothing else fits). */
+export function startNeedOld(i: number, need: NeedKind) {
   const sl = slots[i]
   if (!sl || inPark || isFirstPerson() || hud.mini) return
   focusPup(sl)
@@ -1728,17 +2258,17 @@ function escortStep() {
 // your place for it, through the doors if need be, and taps on the floor don't walk you off.
 
 /** Where you need to be for a job in progress, or null. */
-function taskSpot(): { room: number; x: number; z: number } | null {
+function taskSpot(): { room: number; x: number; z: number; urgent: boolean } | null {
   for (const sl of slots) {
     const st = stateOf(sl)
     if (st === 'wash') {
       const ph = withPup(sl, () => washPhase)
-      if (ph === 'walk' || ph === 'in' || ph === 'scrub' || ph === 'rinse') return { room: ROOM_BATH, x: CARER_AT_TUB.x, z: CARER_AT_TUB.z }
-      if (ph === 'out' || ph === 'todry' || ph === 'up' || ph === 'dry') return { room: ROOM_BATH, x: CARER_AT_DRYER.x, z: CARER_AT_DRYER.z }
+      if (ph === 'walk' || ph === 'in' || ph === 'scrub' || ph === 'rinse') return { room: ROOM_BATH, x: CARER_AT_TUB.x, z: CARER_AT_TUB.z, urgent: ph !== 'walk' }
+      if (ph === 'out' || ph === 'todry' || ph === 'up' || ph === 'dry') return { room: ROOM_BATH, x: CARER_AT_DRYER.x, z: CARER_AT_DRYER.z, urgent: true }
     } else if (st === 'dinner') {
       const ph = withPup(sl, () => cookPhase)
-      return ph === 'serve' ? { room: ROOM_MAIN, ...CARER_AT_BOWL } : { room: ROOM_MAIN, ...CARER_AT_HOB }
-    } else if (st === 'learn' && withPup(sl, () => lessonPhase) === 'sit') return { room: ROOM_SCHOOL, x: TEACHER_SPOT.x, z: TEACHER_SPOT.z }
+      return ph === 'serve' ? { room: ROOM_MAIN, ...CARER_AT_BOWL, urgent: true } : { room: ROOM_MAIN, ...CARER_AT_HOB, urgent: ph !== 'go' }
+    } else if (st === 'learn' && withPup(sl, () => lessonPhase) === 'sit') return { room: ROOM_SCHOOL, x: TEACHER_SPOT.x, z: TEACHER_SPOT.z, urgent: true }
   }
   return null
 }
@@ -1754,18 +2284,33 @@ function goToTask() {
     stopPetting()
   }
   const here = vetSpace()
+  approach = null
+  ballCall = null
   // (a walk to a door that was stopped short: forget it)
   if (vetExitDir !== 0 && !vetTarget) vetExitDir = 0
   if (here !== t.room) {
-    // in another room: straight there, to your place for the job
+    // in another room: you walk over through the doorways while the pup gets there, but once the
+    // job really needs your hands you're straight there
     if (isTurning()) return
+    if (travel && travel.room === t.room && !t.urgent) {
+      travel.then = { x: t.x, z: t.z }
+      return
+    }
+    if (!t.urgent && !travel && vetExitDir === 0) {
+      travelTo(t.room, { x: t.x, z: t.z })
+      return
+    }
+    travel = null
+    vetPath = []
     jumpToRoom(t.room, { x: t.x, z: t.z })
     return
   }
   if (vetExitDir !== 0) return
+  if (travel) travel = null
   const away = Math.hypot(vetPos.x - t.x, vetPos.z - t.z)
-  const aimed = vetTarget ? Math.hypot(vetTarget.x - t.x, vetTarget.z - t.z) < 0.05 : false
-  if (away > 0.05 && !aimed) vetTarget = { x: t.x, z: t.z }
+  const g = walkGoal()
+  const aimed = g ? Math.hypot(g.x - t.x, g.z - t.z) < 0.05 : false
+  if (away > 0.05 && !aimed) walkTo({ x: t.x, z: t.z }, true)
 }
 
 /** Going along with a pup: how far behind it you walk (see escortStep). */
@@ -1845,8 +2390,8 @@ export function menuAnchor() {
   return { x: dogPos.x, y: dogY + 0.62, z: dogPos.z }
 }
 
+/** Opens the pup's profile (its life story, and Cuddle and Sit). */
 function openMenu() {
-  vetExitDir = 0
   hud.selected = true
   hud.menu = true
   // Sit and look up attentively while the player chooses.
@@ -1855,6 +2400,11 @@ function openMenu() {
     dogTarget = null
     goingToBed = false
   }
+}
+
+/** Closes the pup's profile (from the UI). */
+export function closeBio() {
+  closeMenu()
 }
 
 function closeMenu() {
@@ -1947,8 +2497,12 @@ function addFriend(name: string) {
 }
 
 /** Every heart full and in the main room: sit by the adoptions door and wait to meet a family. */
+/** Where a pup ready for a home waits: by the Adoptions door. */
+const READY_SPOT = { x: 9.5, z: 7.85 }
+
 function becomeReady() {
   dogState = 'ready'
+  atBowl = false
   dogTarget = null
   goingToBed = false
   hud.menu = false
@@ -2551,10 +3105,7 @@ export function doAction(action: DogAction) {
         dogState = 'carried'
         hopT = 0
         say(tl('Up we go!', 'Upa!'), 1.2)
-        hud.message = tl(
-          `Carry ${hud.name} to Puppy School for a lesson. Tap ${hud.name} to put them down.`,
-          `Leve ${hud.name} no colo até a Escolinha para uma aula. Toque em ${hud.name} para colocar no chão.`
-        )
+        hud.message = tl(`Off to Puppy School with ${hud.name} for a lesson!`, `Vamos para a Escolinha com ${hud.name} para uma aula!`)
         if (otherPups().some((sl) => stateOf(sl) === 'follow')) hud.message += tl(' The others will wait in the Main Room.', ' Os outros vão esperar na Sala Principal.')
       }
       break
@@ -2750,9 +3301,17 @@ function vetSystem(dt: number) {
       vetYaw = turnTowards(vetYaw, yawTo(vetPos.x - fromX, vetPos.z - fromZ), dt * 12)
     }
     if (dx * dx + dz * dz < 0.0004 || moved === 0) {
+      const reached = vetTarget
       vetTarget = null
-      if (wantsToPet) withPup(petSlot && slots.includes(petSlot) ? petSlot : cur, arrivedAtDog)
-      if (vetExitDir !== 0) crossToNeighbour(vetExitDir)
+      // on along the set path, if there's more of it
+      if (vetPath.length && vetPath[0] === reached) {
+        vetPath.shift()
+        if (vetPath.length) vetTarget = vetPath[0]
+      } else vetPath = []
+      if (!vetTarget) {
+        if (wantsToPet) withPup(petSlot && slots.includes(petSlot) ? petSlot : cur, arrivedAtDog)
+        if (vetExitDir !== 0) crossToNeighbour(vetExitDir)
+      }
     }
   }
 
@@ -2804,17 +3363,6 @@ function vetSystem(dt: number) {
     }
   }
 
-  // The arrow tile (rooms) and the little house (park) send you up and down.
-  if (!inPark) {
-    const onTile = vetPos.x < UP_TILE.x1 && vetPos.z < UP_TILE.z1
-    // (not in the middle of a job: you're only passing over the tile on your way to it)
-    if (onTile && upArmed && !isTurning() && parkTimer <= 0 && !taskSpot()) goUpToPark()
-    else if (!onTile) upArmed = true
-  } else {
-    const onHome = (vetPos.x - PARK_HOME.x) ** 2 + (vetPos.z - PARK_HOME.z) ** 2 < PARK_HOME.r * PARK_HOME.r
-    if (onHome && homeArmed && parkTimer <= 0) goDownToRoom()
-    else if (!onHome) homeArmed = true
-  }
   setRot(vet.root, 0, vetYaw, 0)
   if (carer) {
     // dress the copy as soon as the player's profile is in, then hide the chibi carer
@@ -2902,6 +3450,8 @@ function jumpToRoom(room: number, at: P) {
   vetPos.x = at.x
   vetPos.z = at.z
   vetTarget = null
+  vetPath = []
+  travel = null
   turnRooms(dir * n, () => showRoom(room))
   // pups following you, and the pup the job's for (on its way there), come too
   const coming: DogState[] = ['follow', 'dinner', 'wash', 'drink', 'eat']
@@ -3108,7 +3658,7 @@ function startFollowLesson() {
   followStuck = false
   stuckTimer = 2.5 + Math.random() * 2
   say(tl('Lead the way!', 'Vai na frente!'), 1.3)
-  setMini('Follow', tl(`Walk to the glowing paw marks. ${hud.name} follows you`, `Ande até as patinhas brilhantes. ${hud.name} vai atrás de você`))
+  setMini('Follow', tl(`Tap the glowing paw marks to walk to them. ${hud.name} follows you`, `Toque nas patinhas brilhantes para andar até elas. ${hud.name} vai atrás de você`))
 }
 
 function finishLesson() {
@@ -3690,7 +4240,7 @@ export function miniButton(label: string): void {
   } else if (lessonPhase === 'follow' && label === 'Come!' && followStuck) {
     followStuck = false
     say(tl('Coming!', 'Tô indo!'), 1.0)
-    setMini('Follow', tl('Walk to the glowing paw marks', 'Ande até as patinhas brilhantes'))
+    setMini('Follow', tl('Tap the glowing paw marks to walk to them', 'Toque nas patinhas brilhantes para andar até elas'))
   }
 }
 
@@ -3706,7 +4256,7 @@ function putDown() {
   dogState = 'idle'
   dogTimer = 2
   say(tl('Down I go!', 'Pro chão!'), 1.1)
-  hud.message = tl(`${hud.name} still needs training. Carry ${hud.name} to Puppy School!`, `${hud.name} ainda precisa de treino. Leve ${hud.name} no colo até a Escolinha!`)
+  hud.message = tl(`${hud.name} still needs training. Tap ${hud.name}'s face over the Puppy School mat when you're ready.`, `${hud.name} ainda precisa de treino. Toque no rostinho de ${hud.name} no tapete da Escolinha quando quiser.`)
 }
 
 /** Dev/tests: tap the pup while carrying it. */
@@ -4263,7 +4813,12 @@ function dogSystem(dt: number) {
   const marksDone = trainee ? withPup(trainee, () => lessonDone) : 0
   showMarks(trainee ? marksDone : -1, marksDone, time)
   escortStep()
+  travelStep()
+  approachStep(dt)
+  ballCallStep(dt)
   goToTask()
+  strollStep(dt)
+  stationFacesStep()
   // nobody mid-bath (or you've left the bathroom): put the tools away
   const handsOn = slots.some((sl) => stateOf(sl) === 'wash' && withPup(sl, () => (washPhase === 'scrub' || washPhase === 'rinse' || washPhase === 'dry') && dogRoom === vetSpace()))
   if (!handsOn) {
@@ -4400,15 +4955,8 @@ function stepPup(dt: number) {
           // Every heart full: ready to meet a new family, but only by the adoptions door.
           // (Your own pup just carries on beside you.)
           if (cur.pet) dogState = 'follow'
-          else if (dogRoom === ROOM_MAIN) becomeReady()
-          else {
-            dogState = 'idle'
-            dogTimer = 1.5 + Math.random() * 2
-            hud.message = tl(
-              `${hud.name} is ready for a new home! Bring ${hud.name} back to the main room to meet families.`,
-              `${hud.name} já pode ir para um novo lar! Traga ${hud.name} de volta à Sala Principal para conhecer as famílias.`
-            )
-          }
+          // (from another room, it trots back to the Main Room by itself)
+          else becomeReady()
         } else {
           dogState = 'idle'
           dogTimer = 1.5 + Math.random() * 2
@@ -4477,6 +5025,16 @@ function stepPup(dt: number) {
         addFriend(playFriend)
         hud.message = tl(`${hud.name} and ${playFriend} are friends now!`, `${hud.name} e ${playFriend} agora são amigos!`)
       }
+      break
+    }
+    case 'introduce': {
+      // Being introduced to a new dog in the park: walked to its place a step at a time, facing it.
+      const at = introAt.get(cur.id)
+      if (!at) break
+      const far = (at.x - dogPos.x) ** 2 + (at.z - dogPos.z) ** 2 > 0.0004
+      // (walks there; straight there if something's in the way, as it's a short step)
+      if (far && !trotTo(at, dt * 0.55)) dogYaw = turnTowards(dogYaw, yawTo(at.x - dogPos.x, at.z - dogPos.z), dt * 8)
+      else dogYaw = turnTowards(dogYaw, yawTo(at.fx - dogPos.x, at.fz - dogPos.z), dt * 6)
       break
     }
     case 'carried': {
@@ -4579,7 +5137,7 @@ function stepPup(dt: number) {
         spawnHeart(dogPos.x, dogY + dogTop() + 0.09, dogPos.z)
         say(lessonDone < LESSON_GOAL ? tl('Right behind you!', 'Tô logo atrás!') : tl('I did it!', 'Consegui!'), 1.2)
         if (lessonDone >= LESSON_GOAL) finishLesson()
-        else setMini('Follow', tl('Walk to the next paw mark', 'Ande até a próxima patinha'))
+        else setMini('Follow', tl('Tap the next paw mark', 'Toque na próxima patinha'))
       }
       break
     }
@@ -4642,7 +5200,16 @@ function stepPup(dt: number) {
       break
     }
     case 'ready':
-      // Sitting proudly, waiting to meet a family.
+      // Off to the Adoptions door (from whichever room it's in), then sitting proudly by it,
+      // waiting to meet a family.
+      if (dogRoom !== ROOM_MAIN) {
+        dogGoThroughDoor(ROOM_MAIN, dt)
+        break
+      }
+      if (!atBowl) {
+        atBowl = trotTo(READY_SPOT, dt)
+        break
+      }
       dogYaw = turnTowards(dogYaw, yawTo(toVetX, toVetZ), dt * 5)
       break
     case 'listen':
@@ -4986,6 +5553,11 @@ function animateDog(dt: number) {
   } else if (sitLesson && sitStep === 'distracted') clip = 'happy'
   else if ((sitLesson && sitStep === 'sitting') || dogState === 'carried' || (dogState === 'learn' && lessonPhase === 'follow' && followStuck)) clip = 'sit'
   else if (dogState === 'playdate' && !dogMoving) clip = 'happy'
+  else if (dogState === 'introduce' && !dogMoving) {
+    // body language: waggy when relaxed, still and watchful when unsure, barking when it's had enough
+    const mood = introAt.get(cur.id)?.mood ?? 'unsure'
+    clip = mood === 'calm' ? 'happy' : mood === 'unsure' ? 'idle' : 'bark'
+  }
   else if (dogState === 'eat') clip = 'eat'
   else if (dogState === 'drink' && atBowl) clip = 'drink'
   else if (dogMoving) {
@@ -5003,12 +5575,8 @@ function animateDog(dt: number) {
   playPupClip(dog, clip, speed)
 
   bubbleAt(dogPos.x, dogY + H + 0.28 + hop, dogPos.z)
-  // The needs bubble: what the pup wants, hidden while it is busy, asleep or out of sight.
-  const busy = dogState === 'away' || dogState === 'arrive' || dogState === 'leave' || dogState === 'nap' || dogState === 'dinner'
-  const shownNeeds = needsToShow()
-  const bubbleText = dogState === 'ready' ? 'Ready for a home!' : shownNeeds.length ? needText(shownNeeds) : ''
-  showNeeds(!busy && dogRoom === vetSpace() ? bubbleText : '')
-  needsAt(dogPos.x, dogY + H + 0.22 + hop, dogPos.z)
+  // (No needs text over the pup: its face shows over the things it needs instead. It still talks.)
+  showNeeds('')
 }
 
 /** Dev: every pup's motion this frame (for the stuck test). */
