@@ -378,7 +378,7 @@ const PupsControl = (props: { b: (n: number) => number }) => {
       ) : !canMore && n >= MAX_KENNELS ? (
         <Label textWrap="nowrap" value={t('A full house!', 'Casa cheia!')} fontSize={b(12)} color={PINK} uiTransform={{ height: b(24), margin: { top: b(3) } }} />
       ) : (
-        <UiEntity uiTransform={{ height: b(24), margin: { top: b(3) } }} />
+        <Label textWrap="nowrap" value={t('More dogs available!', 'Mais cães disponíveis!')} fontSize={b(12)} color={PINK} uiTransform={{ height: b(24), margin: { top: b(3) } }} />
       )}
     </UiEntity>
   )
