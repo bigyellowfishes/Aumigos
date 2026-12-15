@@ -1,4 +1,4 @@
-import { Entity } from '@dcl/sdk/ecs'
+import { Entity, GltfContainer } from '@dcl/sdk/ecs'
 import { FLOOR_Y } from './config'
 import { group, model, paint, part, setPos, setRot, setScale } from './parts'
 import type { Rect } from './room'
@@ -28,6 +28,9 @@ export const POT = at(0.27, 0)
 /** The chopping board's middle. */
 export const BOARD = at(-0.17, -0.02)
 const BOARD_Y = TOP + 0.016
+/** Where the knife lies on the board when it isn't chopping (along the board's front edge). */
+const KNIFE_REST = at(-0.143, -0.067)
+const KNIFE_REST_YAW = 49
 
 /** Where the carer stands to cook (behind the hob, facing the room), and where a hungry pup begs. */
 export const CARER_AT_HOB = at(0.22, 0.5)
@@ -104,7 +107,7 @@ let spoonLean = 45
 const SPOON_REACH = 0.05
 /** How far the handle leans out of upright towards you (degrees). */
 const SPOON_LEAN = 22
-const blobs: { e: Entity; t: number; hex: string; from: { x: number; y: number; z: number } }[] = []
+const blobs: { e: Entity; t: number; food: string; from: { x: number; y: number; z: number } }[] = []
 const steam: { e: Entity; t: number; a: number }[] = []
 let steamTimer = 0
 
@@ -114,7 +117,7 @@ type P3 = { x: number; y: number; z: number }
 let whole: Entity
 const pieces: Entity[] = []
 let knife: Entity
-let item: { hex: string; need: number; chops: number } | null = null
+let item: { food: string; need: number; chops: number } | null = null
 let knifeT = 1 // 0..1 through a chop
 let carry: P3 | null = null
 let stirAtP: { x: number; z: number } | null = null
@@ -131,23 +134,21 @@ export function buildKitchen() {
   setScale(stew, 0, 0, 0)
   setScale(fill, 0, 0, 0)
   // the food on the board, its chopped pieces, and the knife (a blade and a pink handle)
-  whole = part(undefined, 'sphere', [BOARD.x, -5, BOARD.z], [0.07, 0.045, 0.05], '#FFFFFF')
+  // (the models are swapped for each food: assets/props/food_<food>.glb and food_<food>_piece.glb)
+  whole = model(undefined, 'food_Carrot.glb', [BOARD.x, -5, BOARD.z], [0, 20, 0])
   setScale(whole, 0, 0, 0)
   for (let i = 0; i < PILE.length; i++) {
-    const e = part(undefined, 'box', [BOARD.x, -5, BOARD.z], [0.02, 0.012, 0.02], '#FFFFFF', [0, i * 37, 0])
+    const e = model(undefined, 'food_Carrot_piece.glb', [BOARD.x, -5, BOARD.z], [0, i * 37, 0])
     setScale(e, 0, 0, 0)
     pieces.push(e)
   }
-  knife = group(undefined, [BOARD.x, -5, BOARD.z])
-  part(knife, 'box', [0, 0, 0.04], [0.008, 0.03, 0.08], '#E8EEF4')
-  part(knife, 'box', [0, 0.004, -0.025], [0.014, 0.018, 0.05], '#FF8FAB')
-  setScale(knife, 0, 0, 0)
+  knife = model(undefined, 'kitchen_knife.glb', [KNIFE_REST.x, BOARD_Y + 0.001, KNIFE_REST.z], [0, KNIFE_REST_YAW, 0])
 
   // ingredients in flight, and wisps of steam
   for (let i = 0; i < 4; i++) {
-    const e = part(undefined, 'sphere', [8, -5, 8], [0.035, 0.03, 0.035], '#FFFFFF')
+    const e = model(undefined, 'food_Carrot_piece.glb', [8, -5, 8])
     setScale(e, 0, 0, 0)
-    blobs.push({ e, t: -1, hex: '#FFFFFF', from: { x: 0, y: 0, z: 0 } })
+    blobs.push({ e, t: -1, food: '', from: { x: 0, y: 0, z: 0 } })
   }
   for (let i = 0; i < 6; i++) {
     const e = part(undefined, 'sphere', [8, -5, 8], [0.04, 0.04, 0.04], '#FFFFFF')
@@ -156,13 +157,27 @@ export function buildKitchen() {
   }
 }
 
-/** Puts a food on the board (with the chops it needs; 0 = ready to carry), or clears the board. */
-export function boardItem(hex: string | null, need = 0) {
-  item = hex ? { hex, need, chops: 0 } : null
+/** Foods with a whole model (the rest come ready to tip in: kibble, rice and peas). */
+const WHOLE = ['Chicken', 'Carrot', 'Pumpkin', 'Salmon', 'Egg']
+/** Foods with models at all (bad foods never reach the board). */
+const MODELLED = [...WHOLE, 'Kibble', 'Rice', 'Peas']
+
+/** Shows a food's model on an entity (only touching it when it changes). */
+const shown = new Map<Entity, string>()
+function showFood(e: Entity, file: string) {
+  if (shown.get(e) === file) return
+  shown.set(e, file)
+  GltfContainer.createOrReplace(e, { src: `assets/props/${file}`, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+}
+
+/** Puts a food on the board (by its English name, with the chops it needs; 0 = ready to carry), or clears the board. */
+export function boardItem(food: string | null, need = 0) {
+  item = food && MODELLED.includes(food) ? { food, need, chops: 0 } : null
   carry = null
-  if (hex) {
-    paint(whole, hex, 0.4)
-    for (const e of pieces) paint(e, hex, 0.4)
+  if (item) {
+    if (WHOLE.includes(item.food)) showFood(whole, `food_${item.food}.glb`)
+    else item.need = 0
+    for (const e of pieces) showFood(e, `food_${item.food}_piece.glb`)
   }
 }
 
@@ -207,12 +222,13 @@ export function resetKitchen() {
 }
 
 /** An ingredient hops off the chopping board into the pot. */
-export function dropIngredient(hex: string, from?: P3) {
+export function dropIngredient(food: string, from?: P3) {
+  if (!MODELLED.includes(food)) return
   const b = blobs.find((x) => x.t < 0) ?? blobs[0]
   b.t = 0
-  b.hex = hex
+  b.food = food
   b.from = from ?? { x: BOARD.x, y: TOP + 0.04, z: BOARD.z }
-  paint(b.e, hex, 0.4)
+  showFood(b.e, `food_${food}_piece.glb`)
 }
 
 /** A good stir: the spoon whirls round and the pot puffs steam. */
@@ -251,7 +267,8 @@ export function kitchenSystem(dt: number) {
     const z = b.from.z + (POT.z - b.from.z) * k
     const y = b.from.y + (TOP + 0.08 - b.from.y) * k + Math.sin(k * Math.PI) * 0.1
     setPos(b.e, x, y, z)
-    setScale(b.e, 0.035, 0.03, 0.035)
+    setRot(b.e, k * 300, k * 120, 0)
+    setScale(b.e, 1.3, 1.3, 1.3)
   }
   // the stew rises as ingredients go in
   if (stewLevel > 0) {
@@ -291,17 +308,21 @@ export function kitchenSystem(dt: number) {
 
   // the food on the board: whole, chopped into a pile, or in your hand on its way to the pot
   knifeT = Math.min(1, knifeT + dt / 0.22)
+  const knifeRest = () => {
+    setPos(knife, KNIFE_REST.x, BOARD_Y + 0.001, KNIFE_REST.z)
+    setRot(knife, 0, KNIFE_REST_YAW, 0)
+  }
   if (!item) {
     setScale(whole, 0, 0, 0)
     for (const e of pieces) setScale(e, 0, 0, 0)
-    setScale(knife, 0, 0, 0)
+    knifeRest()
   } else {
     const done = item.need === 0 ? 1 : item.chops / item.need
     const at = carry ?? { x: BOARD.x, y: BOARD_Y, z: BOARD.z }
     // still whole (or partly): a rounded lump that shrinks as the pieces pile up
     const w = item.need > 0 && !carry ? 1 - done : 0
-    setPos(whole, BOARD.x, BOARD_Y + 0.02 * w, BOARD.z)
-    setScale(whole, 0.07 * w, 0.045 * w, 0.05 * w)
+    setPos(whole, BOARD.x, BOARD_Y, BOARD.z)
+    setScale(whole, w, w, w)
     const shown = item.need === 0 ? pieces.length : Math.round(done * pieces.length)
     pieces.forEach((e, i) => {
       if (i >= shown) {
@@ -310,16 +331,16 @@ export function kitchenSystem(dt: number) {
       }
       const [px, pz] = PILE[i]
       const off = item!.need > 0 && !carry ? 0.05 : 0 // chopped pieces slide aside from the lump
-      setPos(e, at.x + px + off, at.y + 0.006 + (i % 3) * 0.004, at.z + pz)
-      setScale(e, 0.02, 0.012, 0.02)
+      setPos(e, at.x + px + off, at.y + (i % 3) * 0.003, at.z + pz)
+      setScale(e, 1, 1, 1)
     })
     // the knife hovers over the lump and comes down for each chop
+    // (stood on its edge, blade along the board, coming down beside the lump)
     if (item.need > 0 && item.chops < item.need && !carry) {
-      const dip = Math.sin(knifeT * Math.PI) * 0.05
-      setPos(knife, BOARD.x + 0.01, BOARD_Y + 0.055 - dip, BOARD.z)
-      setRot(knife, 0, 60, 0)
-      setScale(knife, 1, 1, 1)
-    } else setScale(knife, 0, 0, 0)
+      const dip = Math.sin(knifeT * Math.PI) * 0.045
+      setPos(knife, BOARD.x + 0.012, BOARD_Y + 0.05 - dip, BOARD.z + 0.012)
+      setRot(knife, 90, -30, 0)
+    } else knifeRest()
   }
   // a cooking pot steams gently
   if (stewLevel > 0) {

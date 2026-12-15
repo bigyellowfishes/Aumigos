@@ -1,6 +1,6 @@
 import { askBoard, board, boardDay, BoardRow, isMe, myHomesToday } from './leaderboard'
 import { adminNote, amIAdmin, sendClearBoard, sendServerReset } from './admin'
-import { adminCoins, adminStar, bioAction, closeBio, focusedPupIndex, goHome, goToPark, goToRoom, isInPark, mapInfo, pupProfile, restartCentre, useStation } from './game'
+import { adminCoins, adminStar, bioAction, closeBio, focusedPupIndex, goHome, goToPark, inTutorial, isInPark, mapInfo, pupProfile, restartCentre } from './game'
 import { answerMeet, introAction, meetHud } from './parkmeet'
 import { pupStory } from './stories'
 import { getLang, setLang, t } from './lang'
@@ -45,7 +45,7 @@ import {
   menuAnchor,
   neededActions,
   FOOD_PT,
-  toggleFirstPerson,
+
   grabZoomWheel
 } from './game'
 
@@ -423,12 +423,14 @@ const ProfilePanel = () => {
   // what you can do with it from here: a cuddle and a sit (and a game of ball up in the park),
   // or, once it's ready, meet the families
   const park = isInPark()
-  const acts: { id: 'Pet' | 'Sit' | 'Play' | 'Home'; label: string; col: string }[] = p.ready
+  const acts: { id: 'Pet' | 'Sit' | 'Play' | 'Home' | 'Rehome'; label: string; col: string }[] = p.ready
     ? [{ id: 'Home', label: t('Meet the families', 'Conhecer as famílias'), col: '#FFD166' }]
     : [
         { id: 'Pet', label: t('Cuddle', 'Carinho'), col: '#FFB3C6' },
         { id: 'Sit', label: t('Sit', 'Senta'), col: '#D4C6FF' },
-        ...(park ? [{ id: 'Play' as const, label: t('Ball', 'Bolinha'), col: '#FFE08A' }] : [])
+        ...(park ? [{ id: 'Play' as const, label: t('Ball', 'Bolinha'), col: '#FFE08A' }] : []),
+        // your own pup: find it the perfect home
+        ...(p.pet && !park ? [{ id: 'Rehome' as const, label: t('Find a home', 'Achar um lar'), col: '#FFD166' }] : [])
       ]
   const s = pupStory(p.id, p.name, p.traitIds)
   const W = Math.min(L.aw - 24, f(L.m ? 900 : 760))
@@ -528,17 +530,9 @@ const ProfilePanel = () => {
   )
 }
 
-// ---------------------------------------------------------------- the map and the park button
+// ---------------------------------------------------------------- the park button
 
-/** The rooms as they sit in the building, one in each quarter (as seen from above). */
-const MAP_GRID = [
-  [3, 0],
-  [2, 1]
-]
-const ROOM_TINT = ['#FFD1DC', '#BFE8F5', '#FFE7A8', '#C6EBB5']
-const roomShort = (k: number) => [t('Main Room', 'Sala'), t('Bathroom', 'Banheiro'), t('School', 'Escolinha'), t('Agility', 'Agility')][k]
-
-/** A pup's face to tap (on the map, or the park button): off you go to do what it needs. */
+/** A pup's face to tap (on the park button): off you go. */
 const MiniFace = (props: { key: string; id: string; size: number; onTap: () => void }) => (
   <UiEntity
     key={props.key}
@@ -552,61 +546,45 @@ const MiniFace = (props: { key: string; id: string; size: number; onTap: () => v
 )
 
 /**
- * The map, bottom left: the centre's four rooms, one in each quarter. The room you're in is
- * outlined; faces show which pups need something in each room (tap one to go and do it), and
- * tapping a room walks you there through the doorways. Under it, Go to Park (with the faces of
- * pups who'd love a walk), which turns into Go home up in the park.
+ * Go to Park, bottom left (with the faces of pups who'd love a walk), which turns into Go home up
+ * in the park. (Jobs in other rooms show as faces over the arrows on the floor.)
  */
-const MapPad = () => {
+/** The tutorial's bobbing arrow, over a box w wide and h high (put it inside the box). */
+const TapPointer = (props: { w: number; h: number }) => {
+  const pw = f(L.m ? 64 : 56)
+  const bob = Math.abs(Math.sin(Date.now() / 250)) * f(14)
+  return <UiEntity uiTransform={{ positionType: 'absolute', position: { left: props.w / 2 - pw / 2, bottom: props.h + f(4) + bob }, width: pw, height: Math.round((pw * 160) / 128) }} uiBackground={{ textureMode: 'stretch', texture: { src: 'assets/ui/tap_pointer.png' } }} />
+}
+
+const ParkButton = () => {
   const info = mapInfo()
-  const tile = f(L.m ? 86 : 92)
-  const th = Math.round(tile * 0.74)
-  const face = f(L.m ? 28 : 26)
-  const gap = 6
   const park = info.here < 0
-  /*const Tile = (props: { key: string; room: number }) => {
-    const k = props.room
-    const here = info.here === k
-    const going = info.going === k
-    const faces = info.rooms[k].faces
-    return (
-      <UiEntity
-        key={props.key}
-        uiTransform={{ width: tile, height: th, margin: gap / 2, borderRadius: f(14), borderWidth: here ? 4 : going ? 3 : 2, borderColor: Color4.fromHexString(here ? '#FF5C8A' : going ? '#FFB3C6' : '#FFFFFF'), flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', padding: { top: 3, bottom: 4 } }}
-        uiBackground={{ color: Color4.fromHexString(ROOM_TINT[k]) }}
-        onMouseDown={() => {
-          markUiPress()
-          goToRoom(k)
-        }}
-      >
-        <Label textWrap="nowrap" value={roomShort(k)} fontSize={f(13)} color={INK} uiTransform={{ height: f(17) }} />
-        <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'center', height: face }}>
-          {faces.slice(0, 3).map((x, n) => (
-            <MiniFace key={'f' + n} id={x.id} size={face} onTap={() => useStation(x.kind, x.i)} />
-          ))}
-          {faces.length > 3 ? <Label textWrap="nowrap" value={`+${faces.length - 3}`} fontSize={f(13)} color={INK} /> : null}
-          {here && !faces.length ? <Label textWrap="nowrap" value={t('You are here', 'Você está aqui')} fontSize={f(11)} color={PINK} /> : null}
-        </UiEntity>
-      </UiEntity>
-    )
-  }*/
-  const bw = tile * 2 + gap * 2
+  // in the tutorial, when it's time: big, in the middle of the screen
+  const big = inTutorial() && hud.tutPoint === 'park'
+  const bw = big ? f(L.m ? 400 : 380) : f(L.m ? 230 : 210)
+  const bh = big ? f(L.m ? 96 : 88) : f(L.m ? 54 : 48)
+  const bottom = f(L.m ? 12 : 22)
+  const where = big
+    ? { position: { left: '50%' as const, top: '50%' as const }, margin: { left: -bw / 2, top: -bh / 2 } }
+    : { position: { left: f(14), bottom } }
+  // in the tutorial: a big arrow bobbing over the button to tap
+  const bob = Math.abs(Math.sin(Date.now() / 250)) * f(14)
+  const pw = f(L.m ? 64 : 56)
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { left: f(14), bottom: f(L.m ? 12 : 22) }, flexDirection: 'column', alignItems: 'center' }} onMouseDown={() => markUiPress()}>
-      <UiEntity
-        uiTransform={{ width: bw, height: f(L.m ? 50 : 44), margin: { top: 6 }, borderRadius: f(L.m ? 25 : 22), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: Color4.White() }}
-        uiBackground={{ color: Color4.fromHexString(park ? '#FFB3C6' : '#9EDFB8') }}
-        onMouseDown={() => {
-          markUiPress()
-          if (park) goHome()
-          else goToPark()
-        }}
-      >
-        <Label textWrap="nowrap" value={park ? t('Go home', 'Voltar') : t('Go to Park', 'Ir ao Parque')} fontSize={f(18)} color={INK} />
-        {!park
-          ? info.walks.slice(0, 3).map((x, n) => <MiniFace key={'w' + n} id={x.id} size={f(L.m ? 30 : 28)} onTap={() => goToPark()} />)
-          : null}
-      </UiEntity>
+    <UiEntity
+      uiTransform={{ positionType: 'absolute', ...where, width: bw, height: bh, borderRadius: big ? bh / 2 : f(L.m ? 27 : 24), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: hud.tutPoint === 'park' ? 5 : 3, borderColor: hud.tutPoint === 'park' ? Color4.fromHexString('#FF5C8A') : Color4.White() }}
+      uiBackground={{ color: Color4.fromHexString(park ? '#FFB3C6' : '#9EDFB8') }}
+      onMouseDown={() => {
+        markUiPress()
+        if (park) goHome()
+        else goToPark()
+      }}
+    >
+      <Label textWrap="nowrap" value={park ? t('Go home', 'Voltar') : t('Go to Park', 'Ir ao Parque')} fontSize={big ? f(34) : f(18)} color={INK} />
+      {!park ? info.walks.slice(0, 3).map((x, n) => <MiniFace key={'w' + n} id={x.id} size={big ? f(L.m ? 60 : 56) : f(L.m ? 32 : 30)} onTap={() => goToPark()} />) : null}
+      {hud.tutPoint === 'park' ? (
+        <UiEntity uiTransform={{ positionType: 'absolute', position: { left: bw / 2 - pw / 2, bottom: bh + f(4) + bob }, width: pw, height: Math.round((pw * 160) / 128) }} uiBackground={{ textureMode: 'stretch', texture: { src: 'assets/ui/tap_pointer.png' } }} />
+      ) : null}
     </UiEntity>
   )
 }
@@ -652,72 +630,63 @@ const MeetAsk = () => {
   )
 }
 
-const MOOD_COL: Record<string, string> = { calm: '#7FD38E', unsure: '#FFC85A', stiff: '#FF7B7B', fight: '#FF5C5C' }
-
 /**
- * The introduction: both pups' faces with how each is feeling (its body language), how close they
- * are, and the buttons: give them a moment, step closer, back off.
+ * The play-date's game of fetch (you see it through your own eyes): your pup's face on the left and
+ * theirs on the right (whose turn it is bounces, in a pink ring), hearts in the middle for taking
+ * turns, and a few grumps under them. Tap the grass to throw: left for yours, right for theirs.
  */
 const IntroPanel = () => {
   const it = meetHud.intro
   if (!it) return null
-  const W = Math.min(L.aw - 24, f(L.m ? 900 : 760))
-  const face = f(L.m ? 70 : 76)
-  const col = (Math.round(W - f(150)) / 2) | 0
-  const Side = (props: { key: string; d: typeof it.mine; title: string }) => (
-    <UiEntity key={props.key} uiTransform={{ width: col, flexDirection: 'column', alignItems: 'center' }}>
-      <UiEntity uiTransform={{ width: face, height: face }} uiBackground={{ textureMode: 'stretch', texture: { src: `assets/faces/${props.d.breed}.png` } }} />
-      <Label textWrap="nowrap" value={props.title} fontSize={f(17)} color={INK} uiTransform={{ height: f(22) }} />
-      <UiEntity uiTransform={{ height: f(26), padding: { left: f(10), right: f(10) }, borderRadius: f(13), justifyContent: 'center', alignItems: 'center' }} uiBackground={{ color: Color4.fromHexString(MOOD_COL[props.d.mood]) }}>
-        <Label textWrap="nowrap" value={props.d.cue} fontSize={f(14)} color={INK} />
+  const W = Math.min(L.aw - 24, f(L.m ? 820 : 680))
+  const face = f(L.m ? 84 : 80)
+  const bob = Math.abs(Math.sin(Date.now() / 220)) * f(8)
+  const Side = (props: { key: string; breed: string; name: string; on: boolean }) => (
+    <UiEntity key={props.key} uiTransform={{ width: f(150), flexDirection: 'column', alignItems: 'center' }}>
+      <UiEntity uiTransform={{ width: face + 10, height: face + 10, margin: { bottom: props.on ? bob : 0 }, borderRadius: (face + 10) / 2, borderWidth: props.on ? 5 : 0, borderColor: PINK, justifyContent: 'center', alignItems: 'center' }}>
+        <UiEntity uiTransform={{ width: face, height: face }} uiBackground={{ textureMode: 'stretch', texture: { src: `assets/faces/${props.breed}.png` } }} />
       </UiEntity>
-      {/* how relaxed: a little bar */}
-      <UiEntity uiTransform={{ width: col - f(40), height: f(8), margin: { top: f(6) }, borderRadius: f(4) }} uiBackground={{ color: Color4.fromHexString('#EEE3EA') }}>
-        <UiEntity uiTransform={{ width: Math.max(2, Math.round((col - f(40)) * Math.min(1, props.d.calm))), height: f(8), borderRadius: f(4) }} uiBackground={{ color: Color4.fromHexString(MOOD_COL[props.d.mood]) }} />
-      </UiEntity>
+      <Label textWrap="nowrap" value={props.name} fontSize={f(16)} color={INK} uiTransform={{ height: f(22) }} />
     </UiEntity>
   )
-  const btn = (label: string, what: 'closer' | 'wait' | 'back' | 'stop', c: string, on = true) => (
-    <UiEntity
-      key={what}
-      uiTransform={{ height: f(L.m ? 50 : 42), padding: { left: f(16), right: f(16) }, margin: { left: 6, right: 6 }, borderRadius: f(L.m ? 25 : 21), justifyContent: 'center', alignItems: 'center' }}
-      uiBackground={{ color: Color4.fromHexString(on ? c : '#EEE6EA') }}
-      onMouseDown={() => {
-        markUiPress()
-        introAction(what)
-      }}
-    >
-      <Label textWrap="nowrap" value={label} fontSize={f(18)} color={on ? INK : Color4.fromHexString('#B9A8B4')} />
-    </UiEntity>
-  )
-  const meet = it.phase === 'meet'
+  const over = it.phase !== 'play'
+  const hint = it.phase === 'friends' ? t('Best friends!', 'Melhores amigos!') : it.phase === 'fight' ? t('They squabbled!', 'Eles brigaram!') : it.note || (it.firstThrow ? t('Tap the grass to throw', 'Toque na grama para jogar') : t('Take turns!', 'Revezem!'))
   return (
     <UiEntity
-      uiTransform={{ positionType: 'absolute', position: { left: '50%', top: f(L.m ? 70 : 130) }, margin: { left: -W / 2 }, width: W, flexDirection: 'column', alignItems: 'center', padding: f(12), borderRadius: f(26), borderWidth: 4, borderColor: Color4.fromHexString('#A8E6CF') }}
-      uiBackground={{ color: Color4.fromHexString('#F7FFFAF5') }}
+      uiTransform={{ positionType: 'absolute', position: { left: '50%', top: f(L.m ? 12 : 100) }, margin: { left: -W / 2 }, width: W, flexDirection: 'column', alignItems: 'center', padding: f(10), borderRadius: f(26), borderWidth: 4, borderColor: Color4.fromHexString('#A8E6CF') }}
+      uiBackground={{ color: Color4.fromHexString('#F7FFFAEE') }}
       onMouseDown={() => markUiPress()}
     >
-      <Label textWrap="nowrap" value={t(`Introduce ${it.mine.name} and ${it.theirs.name}`, `Apresente ${it.mine.name} e ${it.theirs.name}`)} fontSize={f(22)} color={INK} uiTransform={{ height: f(30) }} />
-      <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'center', margin: { top: f(4) } }}>
-        <Side key="m" d={it.mine} title={it.mine.name} />
-        {/* how close they are: paw steps */}
-        <UiEntity uiTransform={{ width: f(150), flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
-          {Array.from({ length: it.steps }, (_, k) => (
-            <UiEntity key={'s' + k} uiTransform={{ width: f(14), height: f(14), margin: 3, borderRadius: f(7) }} uiBackground={{ color: Color4.fromHexString(k < it.step ? '#FF8FAB' : '#EAD9E2') }} />
-          ))}
+      <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' }}>
+        <Side key="m" breed={it.mine.breed} name={it.mine.name} on={!over && it.ready && it.turn !== 1} />
+        <UiEntity uiTransform={{ width: W - f(330), flexDirection: 'column', alignItems: 'center', margin: { bottom: f(18) } }}>
+          {/* hearts for taking turns */}
+          <UiEntity uiTransform={{ flexDirection: 'row' }}>
+            {Array.from({ length: it.goal }, (_, k) => (
+              <Heart key={'h' + k} full={k < it.fun} k={L.m ? 0.9 : 0.8} />
+            ))}
+          </UiEntity>
+          {/* grumps */}
+          <UiEntity uiTransform={{ flexDirection: 'row', margin: { top: f(4) } }}>
+            {/* (none in the tutorial's quick game, where they can't squabble) */}
+            {Array.from({ length: it.maxGrumps > 9 ? 0 : it.maxGrumps }, (_, k) => (
+              <UiEntity key={'g' + k} uiTransform={{ width: f(16), height: f(16), margin: 4, borderRadius: f(8) }} uiBackground={{ color: Color4.fromHexString(k < it.grumps ? '#FF6B6B' : '#E8DDE3') }} />
+            ))}
+          </UiEntity>
+          <Label textWrap="nowrap" value={hint} fontSize={f(L.m ? 20 : 19)} color={PINK} uiTransform={{ height: f(28), margin: { top: f(4) } }} />
         </UiEntity>
-        <Side key="t" d={it.theirs} title={t(`${it.theirs.name} (${it.theirs.owner})`, `${it.theirs.name} (${it.theirs.owner})`)} />
+        <Side key="t" breed={it.theirs.breed} name={it.theirs.name} on={!over && it.ready && it.turn !== 0} />
       </UiEntity>
-      {it.note ? <Label value={it.note} fontSize={f(16)} color={PINK} textWrap="wrap" uiTransform={{ width: W - f(40), height: f(42), margin: { top: f(4) } }} /> : null}
-      <UiEntity uiTransform={{ flexDirection: 'row', margin: { top: f(6) } }}>
-        {meet
-          ? [
-              btn(t('Give them a moment', 'Dar um tempinho'), 'wait', '#FFFFFF', !it.settling),
-              btn(t('Step closer', 'Aproximar'), 'closer', '#A8E6CF', !it.settling),
-              btn(t('Back off', 'Afastar'), 'back', '#FFE3EC', !it.settling),
-              btn(t('Stop', 'Parar'), 'stop', '#FFFFFF')
-            ]
-          : [btn(it.phase === 'friends' ? t('Yay!', 'Oba!') : t('OK', 'OK'), 'stop', '#FFD166')]}
+      {/* stop, or OK once it's over */}
+      <UiEntity
+        uiTransform={{ height: f(L.m ? 46 : 38), padding: { left: f(18), right: f(18) }, margin: { top: f(4) }, borderRadius: f(L.m ? 23 : 19), justifyContent: 'center', alignItems: 'center' }}
+        uiBackground={{ color: Color4.fromHexString(over ? '#FFD166' : '#FFFFFF') }}
+        onMouseDown={() => {
+          markUiPress()
+          introAction('stop')
+        }}
+      >
+        <Label textWrap="nowrap" value={over ? (it.phase === 'friends' ? t('Yay!', 'Oba!') : t('OK', 'OK')) : t('Stop', 'Parar')} fontSize={f(17)} color={INK} />
       </UiEntity>
     </UiEntity>
   )
@@ -726,17 +695,19 @@ const IntroPanel = () => {
 /** The welcome tutorial's tip: a soft card across the top, under the bar, saying what to do next. */
 const TipBanner = () => {
   if (!hud.tip) return null
-  const w = L.m ? Math.min(L.aw - f(80) - 580, f(600)) : Math.min(L.aw - f(80), f(820))
+  // a picture and a few words, in a pill that fits them (one line)
+  const fs = f(L.m ? 20 : 22)
+  const w = Math.min(L.m ? L.aw - f(80) - 580 : L.aw - f(80), f(84) + Math.round(hud.tip.length * fs * 0.56) + f(30))
   // desktop: just under the top bar; phones: top right, beside the menu pill (the pup's name tag
   // has the bottom)
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: L.m ? { top: 10, right: f(80) } : { top: f(104), left: 0 }, width: L.m ? w : '100%', flexDirection: 'row', justifyContent: 'center' }}>
       <UiEntity
-        uiTransform={{ width: w, minHeight: f(58), flexDirection: 'row', alignItems: 'center', padding: { left: f(14), right: f(18), top: f(8), bottom: f(8) }, borderRadius: f(29), borderWidth: 3, borderColor: Color4.fromHexString('#FF8FAB') }}
+        uiTransform={{ width: w, height: f(64), flexDirection: 'row', alignItems: 'center', padding: { left: f(10), right: f(18) }, borderRadius: f(32), borderWidth: 3, borderColor: Color4.fromHexString('#FF8FAB') }}
         uiBackground={{ color: Color4.fromHexString('#FFF4F7') }}
       >
-        <UiEntity uiTransform={{ width: f(40), height: f(40), margin: { right: f(12) } }} uiBackground={{ textureMode: 'stretch', texture: { src: 'assets/ui/needs/Walk.png' } }} />
-        <Label value={hud.tip} fontSize={f(L.m ? 17 : 19)} color={INK} textWrap="wrap" textAlign="middle-left" uiTransform={{ width: w - f(90), minHeight: f(40) }} />
+        <UiEntity uiTransform={{ width: f(48), height: f(48), margin: { right: f(12) } }} uiBackground={{ textureMode: 'stretch', texture: { src: hud.tipIcon } }} />
+        <Label value={hud.tip} fontSize={fs} color={INK} textWrap="nowrap" textAlign="middle-left" uiTransform={{ height: f(48) }} />
       </UiEntity>
     </UiEntity>
   )
@@ -964,19 +935,6 @@ const MiniPanel = () => {
       uiBackground={{ color: Color4.fromHexString('#EAF8FFEE') }}
     >
       <Label textWrap="nowrap" value={m.title} fontSize={f(28)} color={INK} uiTransform={{ height: f(36) }} />
-      {hud.fp ? (
-        // step back to the room view (or back into first person)
-        <UiEntity
-          uiTransform={{ positionType: 'absolute', position: { right: 12, top: 10 }, width: f(118), height: f(34), borderRadius: f(17), justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: Color4.fromHexString('#9EDCF0') }}
-          uiBackground={{ color: Color4.White() }}
-          onMouseDown={() => {
-            markUiPress()
-            toggleFirstPerson()
-          }}
-        >
-          <Label textWrap="nowrap" value={hud.fp === 'on' ? t('Room view', 'Vista da sala') : t('Close up', 'De perto')} fontSize={f(14)} color={INK} />
-        </UiEntity>
-      ) : null}
       {m.hint ? <Label value={m.hint} fontSize={f(18)} color={PINK} textWrap="wrap" uiTransform={{ width: panelW(m) - 40, minHeight: f(26) }} /> : null}
       {m.recipe ? <RecipeLine items={m.recipe} /> : null}
       {m.total ? (
@@ -992,7 +950,7 @@ const MiniPanel = () => {
       ) : null}
       {m.buttons ? (
         <UiEntity uiTransform={{ flexDirection: 'row', margin: { top: 8 } }}>
-          {m.buttons.map((b) => (
+          {m.buttons.map((b, bi) => (
             <UiEntity
               key={'b' + b}
               uiTransform={{ width: many ? f(104) : f(130), height: f(L.m ? 52 : 44), borderRadius: f(L.m ? 26 : 22), margin: { left: many ? 4 : 8, right: many ? 4 : 8 }, justifyContent: 'center', alignItems: 'center' }}
@@ -1009,6 +967,7 @@ const MiniPanel = () => {
                 color={INK}
                 uiTransform={{ width: many ? f(104) : f(130), height: f(L.m ? 52 : 44) }}
               />
+              {bi === 0 && hud.tutPoint === 'mini' ? <TapPointer w={many ? f(104) : f(130)} h={f(L.m ? 52 : 44)} /> : null}
             </UiEntity>
           ))}
         </UiEntity>
@@ -1527,6 +1486,7 @@ const OwnerCard = (props: { i: number; key: string; o: CardOwner }) => {
         }}
       >
         <Label textWrap="nowrap" value={t(`Choose ${o.name}`, `Escolher ${o.name}`)} fontSize={q(o.name.length > 10 ? 16 : 19)} color={INK} />
+        {hud.tutPoint === 'match' ? <TapPointer w={q(290)} h={q(40)} /> : null}
       </UiEntity>
     </UiEntity>
   )
@@ -1673,7 +1633,10 @@ const PhoneMatch = () => {
                   <UiEntity uiTransform={{ width: 28, height: 28, margin: { right: 10 } }} uiBackground={{ textureMode: 'stretch', texture: { src: 'assets/ui/cross.png' } }} />
                   <Label value={t(`Not for: ${o.notFor}`, `Não combina: ${o.notFor}`)} fontSize={21} color={Color4.fromHexString('#B23A4B')} textAlign="middle-left" textWrap="wrap" uiTransform={{ width: colW - 70, height: 74 }} />
                 </UiEntity>
-                {bigButton(t(`Choose ${o.name}`, `Escolher ${o.name}`), colW - 10, o.accent, () => chooseOwner(phoneCard), 'choose')}
+                <UiEntity uiTransform={{ width: colW - 10 }}>
+                  {bigButton(t(`Choose ${o.name}`, `Escolher ${o.name}`), colW - 10, o.accent, () => chooseOwner(phoneCard), 'choose')}
+                  {hud.tutPoint === 'match' ? <TapPointer w={colW - 10} h={52} /> : null}
+                </UiEntity>
               </UiEntity>
             </UiEntity>
           ) : (
@@ -1705,7 +1668,7 @@ const PhoneMatch = () => {
           ))}
         </UiEntity>
         <UiEntity uiTransform={{ flexDirection: 'row', justifyContent: 'center', margin: { top: 8 } }}>
-          {bigButton(t('No suitable adopter', 'Nenhum adotante ideal'), 380, '#FFE8EB', noSuitableAdopter, 'nosuit', '#E25562', Color4.fromHexString('#B23A4B'))}
+          {m.tutorial ? null : bigButton(t('No suitable adopter', 'Nenhum adotante ideal'), 380, '#FFE8EB', noSuitableAdopter, 'nosuit', '#E25562', Color4.fromHexString('#B23A4B'))}
           {bigButton(t('Not yet', 'Ainda não'), 220, '#FFFFFF', closeMatch, 'notyet')}
         </UiEntity>
       </UiEntity>
@@ -1717,10 +1680,12 @@ const MatchPanel = () => {
   if (L.m) return <PhoneMatch />
   const m = getMatch()
   // the cards keep their layout and scale together to fit the free area (a touch bigger on phones)
-  mq = Math.max(0.5, Math.min(L.m ? 1.1 : 1, (L.aw - 24) / (m.keep.can ? 1390 : 1140), (L.ah - 30) / 580))
+  // (three families, or the tutorial's one, and your own card if you can keep the pup)
+  const wide = Math.max(640, m.owners.length * 380 + (m.keep.can ? 250 : 0))
+  mq = Math.max(0.5, Math.min(L.m ? 1.1 : 1, (L.aw - 24) / wide, (L.ah - 30) / 580))
   // Centred on the screen (not just our part of it), unless that would tuck it under the explorer's
   // own panels on the left; and centred top to bottom. The holder lets taps through round it.
-  const pw = q(m.keep.can ? 1390 : 1140)
+  const pw = q(wide)
   const left = Math.max(12, L.w / 2 - L.il - pw / 2)
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { left: 0, top: 0 }, width: '100%', height: '100%', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start' }}>
@@ -1753,8 +1718,8 @@ const MatchPanel = () => {
         {m.keep.can ? <YouCard pup={m.pup} userId={m.keep.userId} /> : null}
       </UiEntity>
       <UiEntity uiTransform={{ flexDirection: 'row', justifyContent: 'center', margin: { top: q(10) } }}>
-        {/* none of them is right: new families come in their place */}
-        <UiEntity
+        {/* none of them is right: new families come in their place (not in the tutorial) */}
+        {m.tutorial ? null : <UiEntity
           uiTransform={{ width: q(250), height: q(36), borderRadius: q(18), justifyContent: 'center', alignItems: 'center', margin: { left: q(6), right: q(6) }, borderWidth: 2, borderColor: Color4.fromHexString('#E25562') }}
           uiBackground={{ color: Color4.fromHexString('#FFE8EB') }}
           onMouseDown={() => {
@@ -1763,7 +1728,7 @@ const MatchPanel = () => {
           }}
         >
           <Label textWrap="nowrap" value={t('No suitable adopter', 'Nenhum adotante ideal')} fontSize={q(17)} color={Color4.fromHexString('#B23A4B')} uiTransform={{ width: q(240), height: q(30) }} />
-        </UiEntity>
+        </UiEntity>}
         <UiEntity
           uiTransform={{ width: q(160), height: q(36), borderRadius: q(18), justifyContent: 'center', alignItems: 'center', margin: { left: q(6), right: q(6) } }}
           uiBackground={{ color: Color4.White() }}
@@ -1800,13 +1765,14 @@ export const uiMenu = () => {
         padding: { bottom: L.m ? 14 : 40 }
       }}
     >
-      {mini ? null : <Counters />}
-      {mini || hud.dex || hud.board || hud.match || bioOf() >= 0 || meetHud.intro || (L.m && panelOpen) ? null : <MapPad />}
-      {mini || hud.dex || hud.board || (L.m && panelOpen) ? null : <TipBanner />}
-      {hud.selected && !hud.match && !hud.dex && !hud.board && bioOf() < 0 && !mini ? <Happiness /> : null}
+      {mini || meetHud.intro ? null : <Counters />}
+      {/* (in the tutorial it only turns up when it's time to go to the park, or home) */}
+      {mini || hud.dex || hud.board || hud.match || bioOf() >= 0 || meetHud.intro || (L.m && panelOpen) || (inTutorial() && hud.tutPoint !== 'park') ? null : <ParkButton />}
+      {mini || hud.dex || hud.board || meetHud.intro || (L.m && panelOpen) ? null : <TipBanner />}
+      {hud.selected && !hud.match && !hud.dex && !hud.board && bioOf() < 0 && !mini && !meetHud.intro ? <Happiness /> : null}
       {hud.match ? <MatchPanel /> : null}
       <MiniPanel />
-      {mini ? null : <ZoomWheel />}
+      {mini || meetHud.intro ? null : <ZoomWheel />}
       <StampToast />
       {mini ? null : <PlayAsk />}
       {mini ? null : <MeetAsk />}

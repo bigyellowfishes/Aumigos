@@ -391,6 +391,14 @@ export function pickOwners(traits: Trait[], avoidKinds: string[] = []): Owner[] 
   return out.sort(() => Math.random() - 0.5)
 }
 
+/** The tutorial's one family: the kind of home that suits these traits best (and dislikes none). */
+export function perfectOwner(traits: Trait[]): Owner {
+  const best = KINDS.slice().sort((a, b) => fit(b, traits) - fit(a, traits))[0]
+  const o = makeOwner(best)
+  o.accent = pick(ACCENTS)
+  return o
+}
+
 /** Dresses an entity as this owner, a mini avatar like the carer. */
 export function dressOwner(e: Entity, o: Owner) {
   const l = LOOKS[o.look]

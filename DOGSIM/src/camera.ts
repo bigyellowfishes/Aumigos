@@ -231,7 +231,7 @@ function allRoomCams() {
 }
 
 function activate(level: number) {
-  if (fp && !inPark) {
+  if ((fp && !inPark) || (parkFp && inPark)) {
     MainCamera.createOrReplace(engine.CameraEntity, { virtualCameraEntity: fpCam })
     return
   }
@@ -261,6 +261,28 @@ export function setFirstPerson(view: { eye: P3; look: P3 } | null) {
   fp = view
   placeFp()
   activate(zoomLevel)
+}
+
+// First person up in the park too (a play-date's game of fetch): eye and look in world coordinates.
+let parkFp: { eye: P3; look: P3 } | null = null
+
+/** Swoops down to your eyes in the park (world coordinates), or back up with null. */
+export function setParkFirstPerson(view: { eye: P3; look: P3 } | null) {
+  const same = (a: P3, b: P3) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) < 0.01
+  if (!view && !parkFp) return
+  if (view && parkFp && same(view.eye, parkFp.eye) && same(view.look, parkFp.look)) return
+  parkFp = view
+  if (view) {
+    Transform.getMutable(fpFocus).position = Vector3.create(view.look.x, view.look.y, view.look.z)
+    const t = Transform.getMutable(fpCam)
+    t.position = Vector3.create(view.eye.x, view.eye.y, view.eye.z)
+    t.rotation = Quaternion.fromLookAt(t.position, Vector3.create(view.look.x, view.look.y, view.look.z))
+  }
+  activate(zoomLevel)
+}
+
+export function isParkFirstPerson() {
+  return parkFp !== null && inPark
 }
 
 /** The first-person view in use (room frame) and its lens, or null. */
@@ -411,34 +433,34 @@ export function worldDirToRoomFrame(d: { x: number; y: number; z: number }) {
 
 /** Spins the view around the room. Any angle, no limits. */
 export function rotateView(degrees: number) {
-  if (fp) return // first person looks where the job is
+  if (fp || parkFp) return // first person looks where the job is
   spinVel = 0
   if (Number.isFinite(degrees)) targetYaw += degrees
 }
 
 /** Let go of a spin while it's moving: it carries on a little and slows to a stop (degrees/second). */
 export function flingView(degreesPerSecond: number) {
-  if (fp || !Number.isFinite(degreesPerSecond)) return
+  if (fp || parkFp || !Number.isFinite(degreesPerSecond)) return
   spinVel = Math.max(-540, Math.min(540, degreesPerSecond))
 }
 let spinVel = 0
 
 /** +1 zooms out one level, -1 zooms in one level. */
 export function zoomView(steps: number) {
-  if (fp) return
+  if (fp || parkFp) return
   // a notch at a time (from the notch you're heading for)
   zoomTarget = Math.min(ZOOM_FOVS.length - 1, Math.max(0, Math.round(zoomTarget) + Math.round(steps)))
 }
 
 /** Zooms by a fraction of a notch (dragging the wheel, or dragging up/down with a mouse). */
 export function zoomBy(notches: number) {
-  if (fp) return
+  if (fp || parkFp) return
   zoomTarget = Math.min(ZOOM_FOVS.length - 1, Math.max(0, zoomTarget + notches))
 }
 
 /** The zoom level (0 = closest) and how many there are, for the on-screen zoom wheel. */
 export function getZoom() {
-  return { level: zoomLevel, value: zoomF, levels: ZOOM_FOVS.length, locked: fp !== null && !inPark }
+  return { level: zoomLevel, value: zoomF, levels: ZOOM_FOVS.length, locked: (fp !== null && !inPark) || (parkFp !== null && inPark) }
 }
 
 /** Jumps straight to a zoom level (the zoom wheel's notches). */
@@ -450,6 +472,7 @@ export function setZoom(level: number) {
 /** Camera position in the room frame (or in the world, while in the park). */
 export function getCameraPosition(): Vector3 {
   if (fp && !inPark) return Vector3.create(fp.eye.x, fp.eye.y, fp.eye.z)
+  if (parkFp && inPark) return Vector3.create(parkFp.eye.x, parkFp.eye.y, parkFp.eye.z)
   return inPark ? parkCamPosition : cameraPosition
 }
 

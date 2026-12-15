@@ -6,17 +6,18 @@ import { t } from './lang'
 import { claimIntroPup, finishIntro, introCarer, introPupPos, introSay, isInPark, parkTapHandlers, setIntroPup } from './game'
 import { LOOKS } from './ownerLooks'
 import { getParkRoot, PARK_Y } from './park'
-import { paint, part, setPos, setRot, setScale, turnTowards, yawTo } from './parts'
-import { onPhone } from './phone'
+import { nearestFree, PARK_SPACE } from './room'
+import { setParkFirstPerson } from './camera'
+import { model, paint, part, setPos, setRot, setScale, turnTowards, yawTo } from './parts'
 import { Pup, PUPS, shownHeight } from './pups'
 import { sfx } from './sfx'
 import { rayHit } from './stations'
 
 // People out walking their dogs in the park. Tap one of them (the person) and ask for a play-date:
-// first the two pups are introduced. You lead them closer a step at a time while watching their body
-// language: a loose, waggy pup is happy for you to step closer; ears back means give it a moment;
-// stiff and staring means back off. Step closer while they're relaxed and they make friends and
-// play; rush it and they squabble, and that's it for today with that dog.
+// a game of fetch with both pups, seen through your own eyes. Your pup waits on your left, theirs on
+// your right; tap the grass to throw. Throw left and your pup fetches, right and theirs does, down the
+// middle and both dash for it and bump. Take turns and they make friends (a heart each time); throw
+// to the same pup twice and the other gets jealous, and three grumps make a squabble.
 
 type P = { x: number; z: number }
 type Ray = { cam: { x: number; y: number; z: number }; dir: { x: number; y: number; z: number } }
@@ -41,10 +42,13 @@ const LOOP: P[] = [
   { x: 8.1, z: 6.15 }
 ]
 
+/** The walkers as little chibi carers instead of avatars (off: avatars everywhere, phones too). */
+const CHIBI_WALKERS = false
+
 type Walker = {
   who: (typeof PEOPLE)[number]
   pup: Pup
-  /** A Decentraland avatar on desktop; the little chibi carer (in their colours) on phones. */
+  /** A Decentraland avatar (or, with CHIBI_WALKERS, the little chibi carer in their colours). */
   avatar: Entity | null
   chibi: VetModel | null
   dog: DogModel
@@ -70,15 +74,24 @@ const walkers: Walker[] = []
 /** What the UI shows: asking for a play-date, and the introduction in progress. */
 export const meetHud = {
   ask: null as null | { w: number; name: string; dog: string; breed: string },
+  /** The game of fetch in progress. */
   intro: null as null | {
-    mine: { name: string; breed: string; mood: Mood; cue: string; calm: number }
-    theirs: { name: string; breed: string; mood: Mood; cue: string; calm: number; owner: string }
-    step: number
-    steps: number
-    phase: 'meet' | 'fight' | 'friends'
+    mine: { name: string; breed: string }
+    theirs: { name: string; breed: string; owner: string }
+    /** Hearts earned (taking turns) and the goal. */
+    fun: number
+    goal: number
+    /** Grumps (jealousy, bumps) and how many make a squabble. */
+    grumps: number
+    maxGrumps: number
+    /** Whose turn it'd be fairest to throw to: 0 yours (left), 1 theirs (right), -1 either. */
+    turn: number
+    /** The ball's at your feet: tap to throw. */
+    ready: boolean
+    phase: 'play' | 'fight' | 'friends'
+    /** A word for what just happened ('' for none). */
     note: string
-    /** Buttons wait while the pups take their step. */
-    settling: boolean
+    firstThrow: boolean
   }
 }
 type Mood = 'calm' | 'unsure' | 'stiff' | 'fight'
@@ -96,7 +109,7 @@ function buildWalker(i: number, start: number) {
   const l = look(i)
   let avatar: Entity | null = null
   let chibi: VetModel | null = null
-  if (onPhone()) {
+  if (CHIBI_WALKERS) {
     chibi = buildVet(p.x, p.z)
     for (const e of chibi.skin) paint(e, l.skin)
     for (const e of chibi.hair) paint(e, l.hair)
@@ -143,6 +156,20 @@ function stepTo(p: { x: number; z: number }, goal: P, speed: number, dt: number)
   return false
 }
 
+/** While a game of fetch is on, the other walkers wait at the edge rather than stroll through it. */
+function keepOffField(w: Walker): boolean {
+  const f = fetch
+  if (!f || walkers[f.wi] === w) return false
+  const zx = f.c.x + f.ax * 1.1
+  const zz = f.c.z + f.az * 1.1
+  const R = 1.7
+  if (Math.hypot(w.x - zx, w.z - zz) < R) return false // already in it: walk on out
+  const n = LOOP[w.k]
+  const mx = (w.x + n.x) / 2
+  const mz = (w.z + n.z) / 2
+  return Math.hypot(n.x - zx, n.z - zz) < R || Math.hypot(mx - zx, mz - zz) < R
+}
+
 function walkerStep(w: Walker, dt: number, time: number, shown: boolean, inIntro: boolean) {
   if (w.cooldown > 0) w.cooldown -= dt
   const was = { x: w.x, z: w.z }
@@ -152,7 +179,7 @@ function walkerStep(w: Walker, dt: number, time: number, shown: boolean, inIntro
       w.play -= dt
     } else {
       w.wait -= dt
-      if (w.wait <= 0 && stepTo(w, LOOP[w.k], 0.42, dt)) {
+      if (w.wait <= 0 && !keepOffField(w) && stepTo(w, LOOP[w.k], 0.42, dt)) {
         w.k = (w.k + 1) % LOOP.length
         // now and then they stop for a moment (to admire the pond, or chat)
         if (Math.random() < 0.3) w.wait = 1.5 + Math.random() * 2.5
@@ -211,57 +238,55 @@ function walkerStep(w: Walker, dt: number, time: number, shown: boolean, inIntro
   setPos(w.bubble, w.x, PARK_Y + 0.85, w.z)
 }
 
-// ---------------------------------------------------------------- the introduction
+// ---------------------------------------------------------------- the play-date: fetch
 
-type Intro = {
+type Fetch = {
   w: Walker
   wi: number
   me: { id: number; name: string; breed: string; shy: boolean }
-  mid: P
-  /** From your pup towards theirs (flat, unit length). */
+  /** Where you stand, which way you throw (a), and your right (r). */
+  c: P
   ax: number
   az: number
-  step: number
-  calm: [number, number]
-  mood: [Mood, Mood]
-  /** How much a step unsettles each (a shy pup more). */
-  temper: [number, number]
-  /** How fast each settles. */
-  settle: [number, number]
-  waitBoost: number
-  settling: number
-  playBow: number
-  phase: 'meet' | 'fight' | 'friends'
+  rx: number
+  rz: number
+  ball: { x: number; y: number; z: number }
+  ballState: 'feet' | 'fly' | 'ground' | 'carried'
+  from: { x: number; y: number; z: number }
+  to: P
+  /** Turns to take to be friends, and grumps before a squabble (a quick game in the tutorial). */
+  goal: number
+  maxGrumps: number
+  flyT: number
+  /** Who's after it (0 yours, 1 theirs) and who has it (-1 nobody). */
+  chase: [boolean, boolean]
+  holder: number
+  last: number
+  fun: number
+  grumps: number
+  phase: 'play' | 'fight' | 'friends'
   phaseT: number
   note: string
+  noteT: number
+  throws: number
+  /** A grump just now: that pup sulks a moment (barks). */
+  sulk: [number, number]
 }
-let intro: Intro | null = null
+let fetch: Fetch | null = null
+/** Where the two pups play together after making friends. */
 let playAt: P = { x: 8, z: 8 }
-const STEPS = 5
-/** How far apart the pups stand at each step (metres). */
-const GAPS = [2.1, 1.65, 1.25, 0.9, 0.6, 0.34]
+let ballEnt: Entity
+const GOAL = 5
+const MAX_GRUMPS = 3
+const EYE = 0.8
 
-const puffs: { e: Entity; t: number; x: number; z: number; a: number }[] = []
-
-/** Open stretches of lawn for an introduction (the middle, and which way the line runs). */
-const MEETING_SPOTS = [
-  { x: 8.0, z: 9.6, ax: 1, az: 0 },
-  { x: 8.0, z: 6.55, ax: 1, az: 0 },
-  { x: 7.0, z: 8.6, ax: 0, az: 1 },
-  { x: 9.45, z: 7.35, ax: 1, az: 0 }
+/** Open lawn to play fetch on: where you stand and which way you throw. */
+const FIELDS = [
+  { x: 8.0, z: 7.2, ax: 0, az: -1 },
+  { x: 8.6, z: 7.3, ax: 1, az: 0 }
 ]
 
-function moodOf(c: number): Mood {
-  return c >= 0.66 ? 'calm' : c >= 0.33 ? 'unsure' : 'stiff'
-}
-
-function cueOf(m: Mood, playBow: boolean): string {
-  if (playBow) return t('Play bow! Bum up, tail wagging', 'Convite para brincar! Rabinho abanando')
-  if (m === 'calm') return t('Loose and waggy', 'Solto e abanando o rabo')
-  if (m === 'unsure') return t('Ears back, unsure', 'Orelhas para trás, desconfiado')
-  if (m === 'stiff') return t('Stiff, staring hard', 'Duro, encarando')
-  return t('Squabbling!', 'Brigando!')
-}
+const puffs: { e: Entity; t: number; x: number; z: number; a: number }[] = []
 
 /** Asks a walker for a play-date (from the card). */
 export function answerMeet(yes: boolean) {
@@ -274,10 +299,19 @@ export function answerMeet(yes: boolean) {
     walkerSay(w, t('Another time!', 'Outro dia!'))
     return
   }
-  startIntro(ask.w)
+  startFetch(ask.w)
 }
 
-function startIntro(wi: number) {
+function home(f: Fetch, k: number) {
+  const side = k === 0 ? -0.3 : 0.3
+  return { x: f.c.x + f.ax * 0.55 + f.rx * side, z: f.c.z + f.az * 0.55 + f.rz * side }
+}
+
+function feet(f: Fetch) {
+  return { x: f.c.x + f.ax * 0.32, y: PARK_Y + 0.04, z: f.c.z + f.az * 0.32 }
+}
+
+function startFetch(wi: number, quick = false) {
   const w = walkers[wi]
   const me = claimIntroPup()
   if (!me) {
@@ -285,113 +319,118 @@ function startIntro(wi: number) {
     return
   }
   const mine = introPupPos(me.id) ?? { x: 8, z: 8 }
-  // meet on one of the open stretches of lawn (clear of the trees, pond, benches and birdbath),
-  // whichever is handiest, your side being the end nearer your pup
-  const between = { x: (mine.x + w.dx) / 2, z: (mine.z + w.dz) / 2 }
-  const spot = MEETING_SPOTS.reduce((a, b) => (Math.hypot(a.x - between.x, a.z - between.z) <= Math.hypot(b.x - between.x, b.z - between.z) ? a : b))
-  const mx = spot.x
-  const mz = spot.z
-  let ax = spot.ax
-  let az = spot.az
-  if ((mine.x - mx) * ax + (mine.z - mz) * az > 0) {
-    ax = -ax
-    az = -az
-  }
-  const temperMe = me.shy ? 0.5 : 0.4
-  intro = {
+  const fld = FIELDS.reduce((a, b) => (Math.hypot(a.x - mine.x, a.z - mine.z) <= Math.hypot(b.x - mine.x, b.z - mine.z) ? a : b))
+  const f: Fetch = {
     w,
     wi,
     me,
-    mid: { x: mx, z: mz },
-    ax,
-    az,
-    step: 0,
-    calm: [0.72, 0.7],
-    mood: ['calm', 'calm'],
-    temper: [temperMe, w.who.temper],
-    settle: [me.shy ? 0.2 : 0.28, 0.34 - w.who.temper * 0.3],
-    waitBoost: 0,
-    settling: 1,
-    playBow: 0,
-    phase: 'meet',
+    c: { x: fld.x, z: fld.z },
+    ax: fld.ax,
+    az: fld.az,
+    // your right, looking along the throw (x right, z forward: forward (0, 1) has right (1, 0))
+    rx: fld.az,
+    rz: -fld.ax,
+    ball: { x: 0, y: 0, z: 0 },
+    ballState: 'feet',
+    from: { x: 0, y: 0, z: 0 },
+    to: { x: 0, z: 0 },
+    flyT: 0,
+    chase: [false, false],
+    holder: -1,
+    last: -1,
+    fun: 0,
+    grumps: 0,
+    phase: 'play',
     phaseT: 0,
-    note: t('Step closer only while both look relaxed. Rush it and they will squabble!', 'Só aproxime quando os dois parecerem tranquilos. Com pressa, eles brigam!')
+    note: '',
+    noteT: 0,
+    throws: 0,
+    sulk: [0, 0],
+    goal: quick ? 2 : GOAL,
+    maxGrumps: quick ? 99 : MAX_GRUMPS
   }
+  const b = feet(f)
+  f.ball = { ...b }
+  fetch = f
   w.wait = 999
-  walkerSay(w, t(`Let's introduce them!`, `Vamos apresentar os dois!`))
+  walkerSay(w, t(`Fetch with ${w.who.dog}!`, `Bolinha com ${w.who.dog}!`))
   sfx('pop')
   syncHud()
 }
 
-/** The buttons: step closer, give them a moment, back off, or call it a day. */
-export function introAction(what: 'closer' | 'wait' | 'back' | 'stop') {
-  const it = intro
-  if (!it) return
-  if (it.phase !== 'meet') {
-    if (what === 'stop') endIntro(it.phase === 'friends' ? 'friends' : 'fight')
-    return
-  }
-  if (what === 'stop') {
-    endIntro('cancel')
-    return
-  }
-  if (it.settling > 0) return
-  if (what === 'wait') {
-    it.waitBoost = 3
-    it.note = t('Giving them a moment to sniff the air...', 'Dando um tempinho para eles se acostumarem...')
-    sfx('tap')
-  } else if (what === 'back') {
-    if (it.step > 0) it.step--
-    it.calm = [Math.min(1, it.calm[0] + 0.3), Math.min(1, it.calm[1] + 0.3)]
-    it.settling = 0.8
-    it.note = t('A step back: some space helps them relax.', 'Um passo para trás: espaço ajuda a relaxar.')
-    sfx('tap')
-  } else {
-    // a step closer unsettles them both a little (much less after a play bow)
-    const bow = it.playBow > 0
-    for (const k of [0, 1] as const) {
-      const cost = (it.temper[k] * (0.85 + 0.08 * it.step) + (Math.random() * 0.15 - 0.05)) * (bow ? 0.5 : 1)
-      it.calm[k] -= cost
-    }
-    it.playBow = 0
-    it.step++
-    it.settling = 0.9
-    sfx('tap')
-    if (it.calm[0] < 0 || it.calm[1] < 0) {
-      // too much, too soon
-      it.phase = 'fight'
-      it.phaseT = 0
-      it.mood = ['fight', 'fight']
-      it.note = t('Too close, too soon! They squabbled.', 'Perto demais, rápido demais! Eles brigaram.')
-      sfx('growl')
-      introSay(it.me.id, t('Grrr!', 'Grrr!'))
-      walkerSay(it.w, t('Whoa! Easy there!', 'Opa! Calma aí!'), 2)
-      for (let i = 0; i < 6; i++) {
-        const p = puffs[i]
-        p.t = i * 0.12
-        p.a = (i / 6) * Math.PI * 2
-      }
-    } else if (it.step >= STEPS) {
-      it.phase = 'friends'
-      it.phaseT = 0
-      it.note = t(`Nose to nose, tails wagging: ${it.me.name} and ${it.w.who.dog} are friends!`, `Focinho com focinho, rabinhos abanando: ${it.me.name} e ${it.w.who.dog} são amigos!`)
-      sfx('chime')
-      walkerSay(it.w, t('They love each other!', 'Eles se adoraram!'), 2.5)
-    } else it.note = bow ? t('Perfect timing!', 'Na hora certa!') : ''
-  }
-  syncHud()
+/** Throws the ball at a spot on the lawn (from a tap), if it's at your feet. */
+function throwAt(x: number, z: number) {
+  const f = fetch
+  if (!f || f.phase !== 'play' || f.ballState !== 'feet' || !dogsHome(f)) return
+  // keep it on the lawn in front of you, a fair way off
+  let along = (x - f.c.x) * f.ax + (z - f.c.z) * f.az
+  let lat = (x - f.c.x) * f.rx + (z - f.c.z) * f.rz
+  along = Math.max(0.9, Math.min(2.3, along))
+  lat = Math.max(-1.2, Math.min(1.2, lat))
+  const spot = nearestFree(f.c.x + f.ax * along + f.rx * lat, f.c.z + f.az * along + f.rz * lat, 0.1, PARK_SPACE)
+  f.from = { x: f.c.x + f.rx * 0.1, y: PARK_Y + 0.6, z: f.c.z + f.rz * 0.1 }
+  f.to = spot
+  f.flyT = 0
+  f.ballState = 'fly'
+  f.throws++
+  // who goes for it: the side it lands on, or both down the middle
+  const side = (spot.x - f.c.x) * f.rx + (spot.z - f.c.z) * f.rz
+  f.chase = side < -0.3 ? [true, false] : side > 0.3 ? [false, true] : [true, true]
+  sfx('whoosh')
 }
 
-function endIntro(outcome: 'friends' | 'fight' | 'cancel') {
-  const it = intro
-  if (!it) return
-  intro = null
+function dogsHome(f: Fetch) {
+  const m = introPupPos(f.me.id)
+  const h0 = home(f, 0)
+  const h1 = home(f, 1)
+  return !!m && Math.hypot(m.x - h0.x, m.z - h0.z) < 0.12 && Math.hypot(f.w.dx - h1.x, f.w.dz - h1.z) < 0.12
+}
+
+function note(f: Fetch, en: string, pt: string) {
+  f.note = t(en, pt)
+  f.noteT = 1.8
+}
+
+function grump(f: Fetch, who: number) {
+  f.grumps++
+  f.sulk[who] = 1.2
+  sfx('growl', 0.15)
+  if (who === 0) introSay(f.me.id, t('Hey! My turn!', 'Ei! É minha vez!'))
+  else walkerSay(f.w, `${f.w.who.dog}: ${t('Hey! My turn!', 'Ei! É minha vez!')}`, 1.6)
+  if (f.grumps >= f.maxGrumps) {
+    f.phase = 'fight'
+    f.phaseT = 0
+    note(f, 'Too much! They squabbled.', 'Demais! Eles brigaram.')
+    f.noteT = 3
+    sfx('growl')
+    walkerSay(f.w, t('Whoa! Easy there!', 'Opa! Calma aí!'), 2)
+    for (let i = 0; i < puffs.length; i++) {
+      puffs[i].t = i * 0.12
+      puffs[i].a = (i / puffs.length) * Math.PI * 2
+    }
+  }
+}
+
+/** The buttons: Stop (or OK once it's over). */
+export function introAction(what: 'stop') {
+  const f = fetch
+  if (!f || what !== 'stop') return
+  endFetch(f.phase === 'friends' ? 'friends' : f.phase === 'fight' ? 'fight' : 'cancel')
+}
+
+function endFetch(outcome: 'friends' | 'fight' | 'cancel') {
+  const f = fetch
+  if (!f) return
+  fetch = null
   meetHud.intro = null
-  finishIntro(it.me.id, outcome, `${it.w.who.dog} (${it.w.who.name})`, it.mid)
-  const w = it.w
+  setParkFirstPerson(null)
+  setScale(ballEnt, 0, 0, 0)
+  const mid = { x: f.c.x + f.ax * 1.2, z: f.c.z + f.az * 1.2 }
+  finishIntro(f.me.id, outcome, `${f.w.who.dog} (${f.w.who.name})`, mid)
+  const w = f.w
   w.wait = 0.5
   if (outcome === 'friends') {
-    playAt = { ...it.mid }
+    playAt = mid
     w.play = 8
     w.wait = 8.5
   } else if (outcome === 'fight') {
@@ -401,93 +440,171 @@ function endIntro(outcome: 'friends' | 'fight' | 'cancel') {
 }
 
 function syncHud() {
-  const it = intro
-  if (!it) {
+  const f = fetch
+  if (!f) {
     meetHud.intro = null
     return
   }
-  const bow = it.playBow > 0
   meetHud.intro = {
-    mine: { name: it.me.name, breed: it.me.breed, mood: it.mood[0], cue: cueOf(it.mood[0], false), calm: Math.max(0, it.calm[0]) },
-    theirs: { name: it.w.who.dog, breed: it.w.pup.id, mood: it.mood[1], cue: cueOf(it.mood[1], bow), calm: Math.max(0, it.calm[1]), owner: it.w.who.name },
-    step: it.step,
-    steps: STEPS,
-    phase: it.phase,
-    note: it.note,
-    settling: it.settling > 0
+    mine: { name: f.me.name, breed: f.me.breed },
+    theirs: { name: f.w.who.dog, breed: f.w.pup.id, owner: f.w.who.name },
+    fun: f.fun,
+    goal: f.goal,
+    grumps: f.grumps,
+    maxGrumps: f.maxGrumps,
+    turn: f.last < 0 ? -1 : 1 - f.last,
+    ready: f.ballState === 'feet' && f.phase === 'play',
+    phase: f.phase,
+    note: f.noteT > 0 ? f.note : '',
+    firstThrow: f.throws === 0
   }
 }
 
-function introStep(dt: number, time: number) {
-  const it = intro
-  if (!it) return
+function fetchStep(dt: number, time: number) {
+  const f = fetch
+  if (!f) return
   if (!isInPark()) {
-    endIntro('cancel')
+    endFetch('cancel')
     return
   }
-  it.phaseT += dt
-  if (it.settling > 0) it.settling -= dt
-  if (it.waitBoost > 0) it.waitBoost -= dt
-  if (it.playBow > 0) it.playBow -= dt
-  if (it.phase === 'meet') {
-    // they settle as the moments pass (faster while you hold back)
-    for (const k of [0, 1] as const) it.calm[k] = Math.min(1, it.calm[k] + dt * it.settle[k] * (it.waitBoost > 0 ? 1.6 : 1) * (it.settling > 0 ? 0.3 : 1))
-    const before = [...it.mood]
-    it.mood = [moodOf(it.calm[0]), moodOf(it.calm[1])]
-    // a little something to read: what each pup says as its mood changes
-    for (const k of [0, 1] as const) {
-      if (it.mood[k] === before[k]) continue
-      const line = it.mood[k] === 'calm' ? t('*wag wag*', '*abana*') : it.mood[k] === 'unsure' ? t('*sniff...*', '*fareja...*') : t('Grrr...', 'Grrr...')
-      if (k === 0) introSay(it.me.id, line)
-      else walkerSay(it.w, `${it.w.who.dog}: ${line}`, 1.4)
-    }
-    // their dog sometimes play-bows once it's happy: the best moment to step closer
-    if (it.playBow <= 0 && it.calm[1] > 0.85 && it.calm[0] > 0.66 && it.step > 0 && Math.random() < dt * 0.25) {
-      it.playBow = 2.2
-      walkerSay(it.w, t(`${it.w.who.dog} play-bows!`, `${it.w.who.dog} chama para brincar!`), 1.8)
-    }
-  } else if (it.phase === 'fight') {
-    if (it.phaseT > 2.2) endIntro('fight')
-  } else if (it.phase === 'friends') {
-    if (it.phaseT > 2.2) endIntro('friends')
-  }
-  if (!intro) return
-  // where everyone stands
-  const gap = GAPS[Math.min(it.step, GAPS.length - 1)] * (it.phase === 'fight' ? 0.4 + 0.6 * Math.min(1, it.phaseT / 1.6) : 1)
-  const jiggle = it.phase === 'fight' && it.phaseT < 1.6 ? Math.sin(time * 30) * 0.05 : 0
-  const px = -it.az
-  const pz = it.ax
-  const mine = { x: it.mid.x - it.ax * (gap / 2) + px * jiggle, z: it.mid.z - it.az * (gap / 2) + pz * jiggle }
-  const theirs = { x: it.mid.x + it.ax * (gap / 2) - px * jiggle, z: it.mid.z + it.az * (gap / 2) - pz * jiggle }
-  setIntroPup(it.me.id, mine.x, mine.z, theirs.x, theirs.z, it.mood[0])
-  introCarer(it.mid.x - it.ax * (gap / 2 + 0.45) + px * 0.22, it.mid.z - it.az * (gap / 2 + 0.45) + pz * 0.22)
-  const w = it.w
-  const wGoal = { x: it.mid.x + it.ax * (gap / 2 + 0.45) - px * 0.22, z: it.mid.z + it.az * (gap / 2 + 0.45) - pz * 0.22 }
+  f.phaseT += dt
+  if (f.noteT > 0) f.noteT -= dt
+  f.sulk = [Math.max(0, f.sulk[0] - dt), Math.max(0, f.sulk[1] - dt)]
+  // through your eyes, looking out over the lawn with the pups at your feet
+  setParkFirstPerson({
+    eye: { x: f.c.x - f.ax * 0.3, y: PARK_Y + EYE, z: f.c.z - f.az * 0.3 },
+    look: { x: f.c.x + f.ax * 1.5, y: PARK_Y + 0.05, z: f.c.z + f.az * 1.5 }
+  })
+  introCarer(f.c.x, f.c.z)
+  const w = f.w
+  // their person stands a little to your right, watching
+  const wGoal = { x: f.c.x + f.rx * 1.2 + f.ax * 0.35, z: f.c.z + f.rz * 1.2 + f.az * 0.35 }
   const wp = { x: w.x, z: w.z }
-  stepTo(wp, wGoal, 0.45, dt)
-  if (Math.hypot(wp.x - w.x, wp.z - w.z) > 0.001) {
+  if (!stepTo(wp, wGoal, 0.6, dt)) {
     w.yaw = turnTowards(w.yaw, yawTo(wp.x - w.x, wp.z - w.z), dt * 8)
     w.x = wp.x
     w.z = wp.z
-  } else w.yaw = turnTowards(w.yaw, yawTo(it.mid.x - w.x, it.mid.z - w.z), dt * 6)
+  } else w.yaw = turnTowards(w.yaw, yawTo(f.ax, f.az), dt * 6)
+
+  // the ball
+  if (f.ballState === 'fly') {
+    f.flyT = Math.min(1, f.flyT + dt / 0.85)
+    const k = f.flyT
+    f.ball.x = f.from.x + (f.to.x - f.from.x) * k
+    f.ball.z = f.from.z + (f.to.z - f.from.z) * k
+    f.ball.y = f.from.y + (PARK_Y + 0.04 - f.from.y) * k + Math.sin(k * Math.PI) * 0.55
+    if (k >= 1) {
+      f.ballState = 'ground'
+      f.flyT = 0
+      sfx('boing', 0.1)
+    }
+  }
+  const mine = introPupPos(f.me.id) ?? { x: f.c.x, z: f.c.z }
+  const dogAt = [mine, { x: w.dx, z: w.dz }]
+  // who's going where
+  const target = (k: number): P => {
+    if (f.holder === k || f.ballState === 'feet' || !f.chase[k] || (f.holder >= 0 && f.holder !== k)) return home(f, k)
+    return f.ballState === 'carried' ? home(f, k) : f.to
+  }
+  // pick-up: the first one there gets it; if both were after it, they bump
+  if (f.ballState === 'ground' && f.phase === 'play') {
+    f.flyT += dt
+    // (a pup that can't quite get there in a few seconds: the ball rolls to it)
+    const late = f.flyT > 5
+    for (const k of [0, 1]) {
+      if (!f.chase[k]) continue
+      if (late || Math.hypot(dogAt[k].x - f.to.x, dogAt[k].z - f.to.z) < 0.16) {
+        f.ballState = 'carried'
+        f.holder = k
+        sfx('pop', 0.1)
+        if (f.chase[0] && f.chase[1]) {
+          note(f, 'Bump! Both went for it.', 'Bum! Os dois foram juntos.')
+          grump(f, 1 - k)
+        }
+        break
+      }
+    }
+  }
+  // carrying it home: drop it at your feet
+  if (f.ballState === 'carried' && f.holder >= 0) {
+    const k = f.holder
+    const d = dogAt[k]
+    const fwd = k === 0 ? yawTo(f.c.x - d.x, f.c.z - d.z) : w.dyaw
+    const a = (fwd * Math.PI) / 180
+    const h = k === 0 ? shownHeight(PUPS.find((p) => p.id === f.me.breed) ?? w.pup) : shownHeight(w.pup)
+    f.ball = { x: d.x + Math.sin(a) * 0.12, y: PARK_Y + h * 0.55, z: d.z + Math.cos(a) * 0.12 }
+    const hm = home(f, k)
+    if (Math.hypot(d.x - hm.x, d.z - hm.z) < 0.1 && f.phase === 'play') {
+      f.ballState = 'feet'
+      f.ball = feet(f)
+      f.holder = -1
+      // taking turns makes friends; the same pup twice and the other gets jealous
+      if (f.last === k) {
+        note(f, 'Not fair! Take turns.', 'Não vale! Revezem.')
+        grump(f, 1 - k)
+      } else {
+        f.fun++
+        sfx('chime', 0.1)
+        note(f, 'Good turn-taking!', 'Isso, revezando!')
+      }
+      f.last = k
+      f.chase = [false, false]
+      if (f.fun >= f.goal && f.phase === 'play') {
+        f.phase = 'friends'
+        f.phaseT = 0
+        note(f, 'Best friends!', 'Melhores amigos!')
+        f.noteT = 3
+        walkerSay(w, t('They love each other!', 'Eles se adoraram!'), 2.5)
+      }
+    }
+  }
+  if (f.ballState === 'feet' && f.holder < 0) f.ball = feet(f)
+
+  // your pup
+  const t0 = target(0)
+  const look0 = f.ballState === 'fly' || f.ballState === 'ground' ? f.ball : { x: f.c.x, z: f.c.z }
+  const mood0 = f.phase === 'fight' || f.sulk[0] > 0 ? 'stiff' : 'calm'
+  setIntroPup(f.me.id, t0.x, t0.z, look0.x, look0.z, mood0, true)
+  // theirs
+  const t1 = target(1)
   const dp = { x: w.dx, z: w.dz }
-  const moving = !stepTo(dp, theirs, 0.4, dt)
+  const moving = !stepTo(dp, t1, 0.95 * 1.25, dt)
+  if (moving) w.dyaw = turnTowards(w.dyaw, yawTo(dp.x - w.dx, dp.z - w.dz), dt * 10)
+  else w.dyaw = turnTowards(w.dyaw, yawTo(look0.x - w.dx, look0.z - w.dz), dt * 6)
   w.dx = dp.x
   w.dz = dp.z
-  w.dyaw = turnTowards(w.dyaw, moving ? yawTo(theirs.x - w.dx, theirs.z - w.dz) : yawTo(mine.x - w.dx, mine.z - w.dz), dt * 7)
-  const m = it.mood[1]
-  playPupClip(w.dog, moving && it.phase !== 'fight' ? 'walk' : it.playBow > 0 ? 'happy' : m === 'calm' ? 'happy' : m === 'unsure' ? 'idle' : 'bark', 1)
-  // the dust cloud of a squabble
-  for (const p of puffs) {
-    if (it.phase !== 'fight' || p.t < 0) continue
-    p.t += dt
-    const k = Math.min(1, p.t / 1.4)
-    const r = 0.15 + k * 0.35
-    const sz = k >= 1 ? 0 : 0.16 * Math.sin(k * Math.PI)
-    setPos(p.e, it.mid.x + Math.cos(p.a + time) * r, PARK_Y + 0.12 + k * 0.15, it.mid.z + Math.sin(p.a + time) * r)
-    setScale(p.e, sz, sz * 0.8, sz)
-  }
+  const mood1 = f.phase === 'fight' || f.sulk[1] > 0 ? 'bark' : 'happy'
+  playPupClip(w.dog, moving && f.phase !== 'fight' ? 'walk' : mood1, moving ? 1.25 : 1)
+
+  // draw the ball
+  setScale(ballEnt, 1, 1, 1)
+  setPos(ballEnt, f.ball.x, f.ball.y, f.ball.z)
+
+  // the end: a squabble (a dust cloud) or friends
+  if (f.phase === 'fight') {
+    const mid = { x: (dogAt[0].x + dogAt[1].x) / 2, z: (dogAt[0].z + dogAt[1].z) / 2 }
+    for (const p of puffs) {
+      if (p.t < 0) continue
+      p.t += dt
+      const k = Math.min(1, p.t / 1.4)
+      const r = 0.15 + k * 0.35
+      const sz = k >= 1 ? 0 : 0.16 * Math.sin(k * Math.PI)
+      setPos(p.e, mid.x + Math.cos(p.a + time) * r, PARK_Y + 0.12 + k * 0.15, mid.z + Math.sin(p.a + time) * r)
+      setScale(p.e, sz, sz * 0.8, sz)
+    }
+    if (f.phaseT > 2.6) endFetch('fight')
+  } else if (f.phase === 'friends' && f.phaseT > 2.2) endFetch('friends')
   syncHud()
+}
+
+/** A tap during the game: throw the ball there. */
+function fetchTap(cam: Ray['cam'], dir: Ray['dir']): boolean {
+  if (!fetch) return false
+  if (dir.y < -0.001) {
+    const k = (PARK_Y - cam.y) / dir.y
+    throwAt(cam.x + dir.x * k, cam.z + dir.z * k)
+  }
+  return true
 }
 
 // ---------------------------------------------------------------- taps
@@ -499,7 +616,7 @@ function walkerTap(cam: Ray['cam'], dir: Ray['dir']): boolean {
     const onPerson = rayHit(ray, w.x, PARK_Y + 0.34, w.z, 0.24) > 0
     const onDog = rayHit(ray, w.dx, PARK_Y + shownHeight(w.pup) * 0.5, w.dz, Math.max(0.18, shownHeight(w.pup) * 0.6)) > 0
     if (!onPerson && !onDog) continue
-    if (intro) return true
+    if (fetch) return true
     if (w.play > 0) {
       walkerSay(w, t('They are having a lovely time!', 'Estão se divertindo!'))
       return true
@@ -532,7 +649,10 @@ export function setupParkMeet() {
     const e = part(getParkRoot(), 'sphere', [8, PARK_Y - 2, 8], [0, 0, 0], '#F4EDE4')
     puffs.push({ e, t: -1, x: 0, z: 0, a: 0 })
   }
+  parkTapHandlers.unshift(fetchTap)
   parkTapHandlers.push(walkerTap)
+  ballEnt = model(getParkRoot(), 'ball.glb', [8, PARK_Y - 2, 8])
+  setScale(ballEnt, 0, 0, 0)
   let time = 0
   engine.addSystem((dt) => {
     time += dt
@@ -540,9 +660,9 @@ export function setupParkMeet() {
     if (!shown) {
       if (meetHud.ask) meetHud.ask = null
     }
-    walkers.forEach((w, i) => walkerStep(w, dt, time, shown, !!intro && intro.wi === i))
-    introStep(dt, time)
-    if (!intro) for (const p of puffs) if (p.t >= 0) {
+    walkers.forEach((w, i) => walkerStep(w, dt, time, shown, !!fetch && fetch.wi === i))
+    fetchStep(dt, time)
+    if (!fetch) for (const p of puffs) if (p.t >= 0) {
       p.t = -1
       setScale(p.e, 0, 0, 0)
     }
@@ -555,8 +675,46 @@ export function devMeet(i = 0) {
   return w ? walkerTap({ x: w.x, y: PARK_Y + 2, z: w.z }, { x: 0, y: -1, z: 0 }) : false
 }
 
-/** Dev/tests: the introduction's numbers. */
+/** Dev/tests: the game of fetch's numbers. */
 export function devIntro() {
-  return intro ? { step: intro.step, calm: [...intro.calm], mood: [...intro.mood], phase: intro.phase, settling: intro.settling, mid: intro.mid } : null
+  const f = fetch
+  return f ? { fun: f.fun, grumps: f.grumps, phase: f.phase, ball: f.ballState, holder: f.holder, last: f.last, c: f.c, ax: f.ax, az: f.az, rx: f.rx, rz: f.rz, home: dogsHome(f) } : null
 }
 
+/** Dev/tests: a throw to a spot (along the throw, and to your right). */
+export function devThrow(along: number, right: number) {
+  const f = fetch
+  if (!f) return
+  throwAt(f.c.x + f.ax * along + f.rx * right, f.c.z + f.az * along + f.rz * right)
+}
+
+
+/** Dev/tests: where a walker and their dog are. */
+export function devWalker(i: number) {
+  const w = walkers[i]
+  return w ? { x: +w.x.toFixed(2), z: +w.z.toFixed(2), dx: +w.dx.toFixed(2), dz: +w.dz.toFixed(2) } : null
+}
+
+/** Is a game of fetch on? */
+export function fetchOn(): boolean {
+  return !!fetch
+}
+
+/** The tutorial's quick game of fetch (two turns each way, no squabbles) with the nearest walker. */
+export function startTutorialFetch(): boolean {
+  if (fetch) return true
+  const me = { x: 8, z: 8 }
+  let best = -1
+  let bd = 1e9
+  walkers.forEach((w, i) => {
+    if (w.play > 0) return
+    const d = Math.hypot(w.x - me.x, w.z - me.z)
+    if (d < bd) {
+      bd = d
+      best = i
+    }
+  })
+  if (best < 0) return false
+  startFetch(best, true)
+  return !!fetch
+}

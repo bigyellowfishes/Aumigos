@@ -14,6 +14,9 @@ import { epochKey, epochReady, currentEpoch } from './epoch'
 
 export type Pet = { breed: string; name: string; traits: string[] }
 export type Wish = { day: string; need: string; done: boolean }
+/** The counters along the top (arrived, adopted, came back): they run all day and start again at midnight (UTC, like the daily leaderboard). */
+export type DayStats = { day: string; arrived: number; adopted: number; returned: number }
+export type DayStat = 'arrived' | 'adopted' | 'returned'
 /** A pup staying at the centre, so the same pups are there when you come back. */
 export type SavedPup = { breed: string; name: string; traits: string[]; needs: string[]; happy: number; tried?: string[] }
 
@@ -47,6 +50,8 @@ export type Profile = {
   music?: boolean
   /** Language: 'pt' (Português) or 'en' (English). */
   lang?: 'pt' | 'en'
+  /** Today's counters (see DayStats). */
+  today?: DayStats
 }
 
 export const START_RATING = 1
@@ -116,6 +121,8 @@ export const book = profile.dex
 let loaded = false
 /** Changes made before the saved copy arrived (added on top of it). */
 let early = { rating: 0, homed: 0, returned: 0, coins: 0 }
+/** Today's counts made before the saved copy arrived. */
+let earlyDay = { arrived: 0, adopted: 0, returned: 0 }
 let dirty = false
 let saveTimer = 0
 const listeners: (() => void)[] = []
@@ -145,6 +152,16 @@ export function setupSaveClient() {
       profile.wantPups = profile.wantPups ?? saved.wantPups
       profile.pups = profile.pups ?? saved.pups ?? []
       profile.friends = Array.from(new Set([...(saved.friends ?? []), ...(profile.friends ?? [])]))
+      // today's counters carry on from earlier visits today; a saved day that isn't today starts again
+      const day = statsDay()
+      const was = saved.today && saved.today.day === day ? saved.today : null
+      profile.today = {
+        day,
+        arrived: (was?.arrived ?? 0) + earlyDay.arrived,
+        adopted: (was?.adopted ?? 0) + earlyDay.adopted,
+        returned: (was?.returned ?? 0) + earlyDay.returned
+      }
+      earlyDay = { arrived: 0, adopted: 0, returned: 0 }
       early = { rating: 0, homed: 0, returned: 0, coins: 0 }
       loaded = true
       listeners.splice(0).forEach((f) => f())
@@ -201,6 +218,7 @@ export function resetProfile(tutorial: number | undefined) {
   profile.dex = book
   profile.tutorial = tutorial
   early = { rating: 0, homed: 0, returned: 0, coins: 0 }
+  earlyDay = { arrived: 0, adopted: 0, returned: 0 }
   markDirty()
 }
 
@@ -212,6 +230,26 @@ export function changeRating(delta: number): number {
   if (!loaded) early.rating += profile.rating - before
   markDirty()
   return profile.rating - before
+}
+
+/** The day the counters belong to (UTC, the same day as the daily leaderboard). */
+export const statsDay = () => new Date().toISOString().slice(0, 10)
+
+/** Today's counters, started afresh when the day has turned over. */
+export function todayStats(): DayStats {
+  const day = statsDay()
+  if (!profile.today || profile.today.day !== day) {
+    profile.today = { day, arrived: 0, adopted: 0, returned: 0 }
+    if (loaded) markDirty()
+  }
+  return profile.today
+}
+
+/** One more on today's counter (saved, so it's still there next visit today). */
+export function countToday(k: DayStat) {
+  todayStats()[k]++
+  if (!loaded) earlyDay[k]++
+  markDirty()
 }
 
 export function countHomed() {

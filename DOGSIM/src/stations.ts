@@ -71,9 +71,18 @@ type Row = { st: Station; root: Entity; faces: Entity[]; shown: string[]; pop: n
 const rows: Row[] = []
 let clock = 0
 
-/** Builds the face rows for one room (call with the room's build root set). */
-export function buildStationFaces(room: number) {
-  for (const st of STATIONS) {
+/**
+ * Builds the face rows for one room (call with the room's build root set): one over each thing, and
+ * one over each doorway arrow, for pups needing something in the rooms that way.
+ */
+export function buildStationFaces(room: number, exits: { left: P; right: P }) {
+  const atDoor = (p: P, dir: number): Station => {
+    // a little way into the room from the arrow, low over the floor
+    const x = p.x + (dir < 0 ? 0.12 : 0)
+    const z = p.z + (dir > 0 ? 0.12 : 0)
+    return { kind: (dir < 0 ? 'exit-1' : 'exit1') as StationKind, room, face: { x, y: FLOOR_Y + 0.3, z }, item: { x, y: FLOOR_Y, z }, r: 0, carer: { x, z } }
+  }
+  for (const st of [...STATIONS, atDoor(exits.left, -1), atDoor(exits.right, 1)]) {
     if (st.room !== room) continue
     const root = group(undefined, [st.face.x, st.face.y, st.face.z])
     Billboard.create(root, { billboardMode: BillboardMode.BM_Y })
@@ -89,8 +98,8 @@ export function buildStationFaces(room: number) {
 }
 
 /** The faces to show over a thing this frame (breed ids, in order). */
-export function setStationFaces(kind: StationKind, breeds: string[]) {
-  for (const r of rows) if (r.st.kind === kind) r.want = breeds.slice(0, MAX_FACES)
+export function setStationFaces(kind: StationKind, breeds: string[], room = -1) {
+  for (const r of rows) if (r.st.kind === kind) r.want = room < 0 || r.st.room === room ? breeds.slice(0, MAX_FACES) : []
 }
 
 /** Hides every face (in a mini game, or up in the park). */
@@ -213,3 +222,114 @@ export function devFaceAt(kind: StationKind, k: number) {
 }
 
 export { Quaternion, Color4, setPos, setScale }
+
+// ---------------------------------------------------------------- a cuddle or a sit: over the pup's head
+// Those two happen wherever the pup is, so instead of a face over a thing, the pup wears a little
+// bubble over its head: a heart for a cuddle, a sitting pup for a sit. Tap it (or the pup).
+
+type Icon = { e: Entity; kind: 'Pet' | 'Sit' | ''; pop: number; space: number; x: number; y: number; z: number; shown: boolean }
+const icons = new Map<number, Icon>()
+const ICON_W = 0.2
+
+function iconMaterial(e: Entity, kind: 'Pet' | 'Sit') {
+  const tex = Material.Texture.Common({ src: `assets/ui/needs/bubble_${kind}.png` })
+  Material.setPbrMaterial(e, {
+    texture: tex,
+    emissiveTexture: tex,
+    emissiveColor: Color3.White(),
+    emissiveIntensity: 0.9,
+    roughness: 1,
+    metallic: 0,
+    specularIntensity: 0,
+    transparencyMode: MaterialTransparencyMode.MTM_ALPHA_TEST,
+    alphaTest: 0.5,
+    castShadows: false
+  })
+}
+
+/**
+ * Every frame for each pup: the bubble over its head (kind '' hides it). `parent` is the room (or
+ * park) it's in; x, y, z the spot over its head in that room's frame.
+ */
+export function setNeedIcon(id: number, kind: 'Pet' | 'Sit' | '', parent: Entity, space: number, x: number, y: number, z: number, dt: number) {
+  let ic = icons.get(id)
+  if (!ic) {
+    if (!kind) return
+    const e = engine.addEntity()
+    Transform.create(e, { parent, scale: Vector3.Zero() })
+    MeshRenderer.setPlane(e)
+    Billboard.create(e, { billboardMode: BillboardMode.BM_Y })
+    ic = { e, kind: '', pop: 0, space, x, y, z, shown: false }
+    icons.set(id, ic)
+  }
+  if (kind && kind !== ic.kind) {
+    iconMaterial(ic.e, kind)
+    ic.kind = kind
+    ic.pop = 0
+  }
+  ic.pop = kind ? Math.min(1, ic.pop + dt * 3) : Math.max(0, ic.pop - dt * 5)
+  ic.shown = !!kind
+  ic.space = space
+  ic.x = x
+  ic.y = y
+  ic.z = z
+  const t = Transform.getMutable(ic.e)
+  t.parent = parent
+  const over = kind ? 1 + Math.sin(Math.min(1, ic.pop) * Math.PI) * 0.18 : ic.pop
+  const s = ic.pop <= 0.001 ? 0 : over
+  t.position = Vector3.create(x, y + Math.sin(clock * 2.6 + id) * 0.02, z)
+  t.scale = Vector3.create(ICON_W * s, ((ICON_W * 147) / 128) * s, 1)
+}
+
+/** A pup's gone (adopted, or away): its bubble goes too. */
+export function dropNeedIcon(id: number) {
+  const ic = icons.get(id)
+  if (!ic) return
+  engine.removeEntity(ic.e)
+  icons.delete(id)
+}
+
+/** The pups with a bubble (to tidy up after pups that have left). */
+export function needIconIds() {
+  return [...icons.keys()]
+}
+
+/** A tap on a bubble over a pup's head in this room: whose, and what it wants. */
+export function needIconUnderRay(ray: Ray, space: number): { id: number; kind: 'Pet' | 'Sit' } | null {
+  let best: { id: number; kind: 'Pet' | 'Sit'; along: number } | null = null
+  for (const [id, ic] of icons) {
+    if (!ic.shown || !ic.kind || ic.space !== space) continue
+    const a = rayHit(ray, ic.x, ic.y, ic.z, ICON_W * 0.7)
+    if (a > 0 && (!best || a < best.along)) best = { id, kind: ic.kind, along: a }
+  }
+  return best ? { id: best.id, kind: best.kind } : null
+}
+
+// ---------------------------------------------------------------- the tutorial's pointer
+// A big pink arrow bobbing over the very thing to tap next, so the tutorial needs no reading.
+
+let pointer: Entity | undefined
+let pointerPop = 0
+const POINTER_W = 0.32
+
+/** Every frame: the arrow over a spot (in `parent`'s frame), or hidden (parent undefined). */
+export function setTutorialPointer(parent: Entity | undefined, x: number, y: number, z: number, dt: number) {
+  if (!pointer) {
+    if (!parent) return
+    pointer = engine.addEntity()
+    Transform.create(pointer, { parent, scale: Vector3.Zero() })
+    MeshRenderer.setPlane(pointer)
+    Billboard.create(pointer, { billboardMode: BillboardMode.BM_Y })
+    const tex = Material.Texture.Common({ src: 'assets/ui/tap_pointer.png' })
+    Material.setPbrMaterial(pointer, { texture: tex, emissiveTexture: tex, emissiveColor: Color3.White(), emissiveIntensity: 1, roughness: 1, metallic: 0, specularIntensity: 0, transparencyMode: MaterialTransparencyMode.MTM_ALPHA_TEST, alphaTest: 0.5, castShadows: false })
+  }
+  pointerPop = parent ? Math.min(1, pointerPop + dt * 4) : Math.max(0, pointerPop - dt * 6)
+  const t = Transform.getMutable(pointer)
+  if (parent) {
+    t.parent = parent
+    // bob up and down, pointing at it
+    t.position = Vector3.create(x, y + 0.12 + Math.abs(Math.sin(clock * 4)) * 0.1, z)
+  }
+  const s = pointerPop
+  t.scale = Vector3.create(POINTER_W * s, ((POINTER_W * 160) / 128) * s, 1)
+}

@@ -175,7 +175,7 @@ export function setupRoom() {
     }
     furnitureShadows(root, room.obstacles)
     // the faces of pups who need something here float over the things that do it
-    buildStationFaces(index)
+    buildStationFaces(index, EXITS)
     setBuildRoot(undefined)
   })
   engine.addSystem(wallSystem)

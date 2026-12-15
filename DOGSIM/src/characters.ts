@@ -34,7 +34,20 @@ export type DogModel = {
   /** The clip playing now, and its speed. */
   clip: string
   speed: number
+  /** The clip the game asked for (a walk on a pup that isn't going anywhere plays idle instead). */
+  want?: string
+  wantSpeed?: number
+  /** How long the pup has stood still, and where it was last frame. */
+  still?: number
+  lastX?: number
+  lastZ?: number
 }
+
+/** Every pup built, so the still-pup check can look after them all. */
+const allDogs: DogModel[] = []
+/** A walk or run on a pup that hasn't moved for this long becomes idle. */
+const STILL_SECS = 0.25
+const isStride = (c: string | undefined) => c === 'walk' || c === 'run'
 
 const SKIN = '#FFE0C7'
 const HAIR = '#8A5A44'
@@ -117,6 +130,7 @@ export function buildDog(x: number, z: number, pup: Pup): DogModel {
   Transform.create(voice, { parent: bob, position: Vector3.create(0, 0.25, 0.1) })
   const dog: DogModel = { root, bob, model, voice, pup, clip: '', speed: 1 }
   setPupBreed(dog, pup)
+  allDogs.push(dog)
   return dog
 }
 
@@ -136,6 +150,8 @@ export function setPupBreed(dog: DogModel, pup: Pup) {
   })
   dog.clip = 'idle'
   dog.speed = 1
+  dog.want = 'idle'
+  dog.wantSpeed = 1
 }
 
 /**
@@ -165,8 +181,37 @@ export function playBark(dog: DogModel) {
   a.global = true
 }
 
-/** Plays one clip (only touching the Animator when the clip or its speed actually changes). */
+/**
+ * Plays one clip (only touching the Animator when the clip or its speed actually changes).
+ * A walk or run asked of a pup that isn't actually moving plays idle instead, so a pup that gets
+ * stuck never treads the air; it strides again the moment it moves.
+ */
 export function playPupClip(dog: DogModel, clip: string, speed = 1) {
+  dog.want = clip
+  dog.wantSpeed = speed
+  if (isStride(clip) && (dog.still ?? 0) > STILL_SECS) applyClip(dog, 'idle', 1)
+  else applyClip(dog, clip, speed)
+}
+
+/** Each frame: notes which pups have stood still, and swaps a walk in place for idle (and back). */
+export function stillPupSystem(dt: number) {
+  for (const dog of allDogs) {
+    const t = Transform.getOrNull(dog.root)
+    if (!t) continue
+    const x = t.position.x
+    const z = t.position.z
+    const moved = dog.lastX === undefined || Math.hypot(x - dog.lastX, z - (dog.lastZ ?? z)) > 0.0015
+    dog.lastX = x
+    dog.lastZ = z
+    dog.still = moved ? 0 : (dog.still ?? 0) + dt
+    if (!isStride(dog.want)) continue
+    if (dog.still > STILL_SECS) applyClip(dog, 'idle', 1)
+    else applyClip(dog, dog.want!, dog.wantSpeed ?? 1)
+  }
+}
+engine.addSystem(stillPupSystem)
+
+function applyClip(dog: DogModel, clip: string, speed: number) {
   if (dog.clip !== clip) {
     Animator.playSingleAnimation(dog.model, clip, true)
     dog.clip = clip
@@ -233,4 +278,9 @@ export function avatarEmote(e: Entity, emote: string) {
   if (!a) return
   a.expressionTriggerId = emote
   a.expressionTriggerTimestamp = (a.expressionTriggerTimestamp ?? 0) + 1
+}
+
+/** Dev/tests: pups striding on the spot (should always be none). */
+export function devStridingInPlace(): number {
+  return allDogs.filter((d) => isStride(d.clip) && (d.still ?? 0) > STILL_SECS + 0.1 && Transform.getOrNull(d.root)).length
 }
