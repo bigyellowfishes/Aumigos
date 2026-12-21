@@ -10,10 +10,11 @@ import {
   TouchScreenControls,
   PrimaryPointerInfo,
   Transform,
-  UiCanvasInformation
+  UiCanvasInformation,
+  VisibilityComponent
 } from '@dcl/sdk/ecs'
 import { Quaternion } from '@dcl/sdk/math'
-import { onPhone as isMobile } from './phone'
+import { onPhone as isMobile, onPhone } from './phone'
 import {
   flyToPark,
   flyToRoom,
@@ -152,6 +153,11 @@ let vet: VetModel
 /** The player's avatar copy standing in for the carer (once the profile has loaded). */
 let carer: Entity | null = null
 let carerDressed = false
+/** The player's look as last seen, and how long it's stayed the same (phones dress the copy once it settles). */
+let carerWaitLook = ''
+let carerSteady = 0
+/** On a phone: whether the carer avatar is shown (hidden in first person). */
+let carerVisible: boolean | null = null
 let carerLook = ''
 let carerTinted = false
 let carerLookTimer = 0
@@ -1106,10 +1112,7 @@ export function setupGame() {
     if (!InputModifier.has(engine.PlayerEntity)) lockPlayer()
   })
   vet = buildVet(vetPos.x, vetPos.z)
-  if (USE_PLAYER_AVATAR) {
-    carer = engine.addEntity()
-    Transform.create(carer, { position: { x: vetPos.x, y: FLOOR_Y, z: vetPos.z }, scale: { x: 0, y: 0, z: 0 } })
-  }
+  // (the copy of the player's avatar, the carer, is made once their look has arrived: see vetSystem)
   loadPup(addSlot())
   // your own pup, if you kept one on an earlier visit, is waiting by your side
   onProfileLoaded(() => {
@@ -3683,22 +3686,39 @@ function vetSystem(dt: number) {
   }
 
   setRot(vet.root, 0, vetYaw, 0)
-  if (carer) {
+  const phone = onPhone()
+  if (USE_PLAYER_AVATAR) {
     // dress the copy as soon as the player's profile is in (on phones too), then hide the chibi
     // carer. Until then the little carer stands in, wearing the player's own skin and hair colours.
     if (!carerDressed && !carerTinted) carerTinted = tintVetAsPlayer(vet)
-    if (!carerDressed && dressAsPlayer(carer)) {
+    // On a phone the avatar is built once, after the player's look has stayed the same for a few
+    // seconds: the phone explorer can leave an avatar invisible for good if it's rebuilt while
+    // still building (a phone gets the player's wearables in stages).
+    const lookNow = playerLook()
+    if (lookNow !== carerWaitLook) {
+      carerWaitLook = lookNow
+      carerSteady = 0
+    } else carerSteady += dt
+    if (!carerDressed && (!phone || carerSteady > 3) && lookNow) {
+      // made at its real size, where you are (never at a zero scale: see below)
+      if (!carer) {
+        carer = engine.addEntity()
+        Transform.create(carer, { parent: vetRootParent, position: { x: vetPos.x, y: vetY, z: vetPos.z }, scale: { x: AVATAR_SCALE, y: AVATAR_SCALE, z: AVATAR_SCALE } })
+      }
+    }
+    if (!carerDressed && carer && dressAsPlayer(carer)) {
       carerDressed = true
       carerLook = playerLook()
     }
     // the player changed outfit (or the rest of their avatar arrived): dress the copy again
+    // (not on a phone, for the reason above)
     carerLookTimer -= dt
-    if (carerDressed && carerLookTimer <= 0) {
+    if (carer && carerDressed && !phone && carerLookTimer <= 0) {
       carerLookTimer = 2
       const look = playerLook()
-      if (look && look !== carerLook && dressAsPlayer(carer)) carerLook = look
+      if (look && look !== carerLook && dressAsPlayer(carer!)) carerLook = look
     }
-    if (carerDressed) {
+    if (carer && carerDressed) {
       const t = Transform.getMutable(carer)
       if (t.parent !== vetRootParent) t.parent = vetRootParent
       t.position = { x: vetPos.x, y: vetY, z: vetPos.z }
@@ -3708,11 +3728,18 @@ function vetSystem(dt: number) {
     }
   }
   // first person: you're looking out of the carer's eyes, so the carer itself isn't drawn
-  if (isFirstPerson() || isParkFirstPerson()) {
-    if (carer && carerDressed) Transform.getMutable(carer).scale = { x: 0, y: 0, z: 0 }
-    setScale(vet.root, 0, 0, 0)
-  } else if (!carerDressed) setScale(vet.root, 1, 1, 1)
-  const carerShown = !isFirstPerson() && !isParkFirstPerson() && (carerDressed ? !!carer && Transform.get(carer).scale.x > 0 : Transform.get(vet.root).scale.x > 0)
+  // (on a phone the avatar is hidden rather than shrunk to nothing: a zero scale can break it there)
+  const fpNow = isFirstPerson() || isParkFirstPerson()
+  if (carer && carerDressed) {
+    if (phone && carerVisible !== !fpNow) {
+      carerVisible = !fpNow
+      VisibilityComponent.createOrReplace(carer, { visible: carerVisible })
+    }
+    else if (fpNow) Transform.getMutable(carer).scale = { x: 0, y: 0, z: 0 }
+  }
+  if (fpNow) setScale(vet.root, 0, 0, 0)
+  else if (!carerDressed) setScale(vet.root, 1, 1, 1)
+  const carerShown = !fpNow && (carerDressed ? !!carer && Transform.get(carer).scale.x > 0 : Transform.get(vet.root).scale.x > 0)
   followShadow(vet.root, vetRootParent, vetPos.x, vetGround, vetPos.z, carerShown ? 0.62 : 0, vetY - vetGround)
   setPos(vet.body, 0, bounce, 0)
   setRot(vet.body, handReach * 10, 0, vetMoving ? Math.sin(walk) * 6 : 0)

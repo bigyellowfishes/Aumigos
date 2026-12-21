@@ -1,4 +1,5 @@
-import { Animator, AudioSource, AvatarShape, engine, Entity, GltfContainer, Transform } from '@dcl/sdk/ecs'
+import { Animator, AudioSource, AvatarShape, engine, Entity, GltfContainer, Transform, VisibilityComponent } from '@dcl/sdk/ecs'
+import { onPhone } from './phone'
 import { getPlayer } from '@dcl/sdk/players'
 import { Vector3 } from '@dcl/sdk/math'
 import { AVATAR_SCALE, FLOOR_Y } from './config'
@@ -283,4 +284,23 @@ export function avatarEmote(e: Entity, emote: string) {
 /** Dev/tests: pups striding on the spot (should always be none). */
 export function devStridingInPlace(): number {
   return allDogs.filter((d) => isStride(d.clip) && (d.still ?? 0) > STILL_SECS + 0.1 && Transform.getOrNull(d.root)).length
+}
+
+/** Whether each avatar was last shown or hidden (so a phone only hears about changes). */
+const avatarShown = new Map<Entity, boolean>()
+
+/**
+ * Shows or hides an avatar (an AvatarShape) at this size. On a computer it's shrunk to nothing to
+ * hide it; on a phone it keeps its size and is hidden instead, because the phone explorer can lose
+ * an avatar that has been at a zero scale.
+ */
+export function showAvatar(e: Entity, shown: boolean, size: number) {
+  const phone = onPhone()
+  const s = phone || shown ? size : 0
+  const t = Transform.getMutable(e)
+  if (t.scale.x !== s || t.scale.y !== s || t.scale.z !== s) t.scale = { x: s, y: s, z: s }
+  if (phone && avatarShown.get(e) !== shown) {
+    avatarShown.set(e, shown)
+    VisibilityComponent.createOrReplace(e, { visible: shown })
+  }
 }

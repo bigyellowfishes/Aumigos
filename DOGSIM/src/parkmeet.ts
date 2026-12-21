@@ -1,6 +1,6 @@
 import { AvatarShape, Billboard, BillboardMode, engine, Entity, TextShape, Transform } from '@dcl/sdk/ecs'
 import { Color3, Color4, Vector3 } from '@dcl/sdk/math'
-import { buildDog, buildVet, DogModel, playPupClip, VetModel } from './characters'
+import { buildDog, buildVet, DogModel, playPupClip, showAvatar, VetModel } from './characters'
 import { AVATAR_SCALE } from './config'
 import { t } from './lang'
 import { claimIntroPup, finishIntro, introCarer, introPupPos, introSay, isInPark, parkTapHandlers, setIntroPup } from './game'
@@ -216,7 +216,7 @@ function walkerStep(w: Walker, dt: number, time: number, shown: boolean, inIntro
   if (w.avatar) {
     Transform.getMutable(w.avatar).position = Vector3.create(w.x, PARK_Y, w.z)
     setRot(w.avatar, 0, w.yaw, 0)
-    setScale(w.avatar, AVATAR_SCALE * s, AVATAR_SCALE * s, AVATAR_SCALE * s)
+    showAvatar(w.avatar, s > 0, AVATAR_SCALE)
   }
   if (w.chibi) {
     const walk = w.moving ? time * 13 : 0

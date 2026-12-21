@@ -2,7 +2,7 @@ import { AvatarShape, Billboard, BillboardMode, engine, Entity, Schemas, TextSha
 import { Color3, Color4, Vector3 } from '@dcl/sdk/math'
 import { isServer, registerMessages } from '@dcl/sdk/network'
 import { getPlayer } from '@dcl/sdk/players'
-import { buildDog, DogModel, playPupClip, setPupBreed } from './characters'
+import { buildDog, DogModel, playPupClip, setPupBreed, showAvatar } from './characters'
 import { AVATAR_SCALE } from './config'
 import { t } from './lang'
 import { carerPose, isInPark, parkPups, parkTapHandlers, startPlaydate } from './game'
@@ -239,7 +239,7 @@ function peersStep(dt: number) {
     const cs = shown && !stale ? AVATAR_SCALE : 0
     Transform.getMutable(peer.carer).position = Vector3.create(peer.x, PARK_Y, peer.z)
     setRot(peer.carer, 0, peer.yaw, 0)
-    setScale(peer.carer, cs, cs, cs)
+    showAvatar(peer.carer, cs > 0, AVATAR_SCALE)
     peer.pups.forEach((d, i) => {
       const pp = peer.pose.pups[i]
       const s = shown && !stale && pp ? 1 : 0

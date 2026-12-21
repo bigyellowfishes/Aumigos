@@ -281,7 +281,8 @@ const STATS: { label: string; up: string[]; down?: string[] }[] = [
   { label: 'Snacks', up: ['greedy'] }
 ]
 
-const ACCENTS = ['#B8A1FF', '#8BD3C7', '#FF8FAB', '#FFB37A', '#7FC8F8', '#C9A8F0', '#A8E6CF', '#FFD166', '#5FA8E0', '#FFB3C6']
+// the pastel tones from the UI kit (ui.tsx TONES): pink, mint, peach, sky (lilac is your own card)
+const ACCENTS = ['#FF9EBB', '#BFF0DC', '#FFD8A8', '#C8E6FA']
 
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)]
 const wobble = (n: number) => Math.round((Math.random() * 2 - 1) * n)
