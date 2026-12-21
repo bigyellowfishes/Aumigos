@@ -1,6 +1,6 @@
 import ReactEcs, { UiEntity, Label, UiTransformProps } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
-import { GLYPHS, GlyphTier } from './glyphs'
+import { GLYPHS, GLYPH_INKS, GlyphTier } from './glyphs'
 import { onPhone } from './phone'
 
 // ---------------------------------------------------------------- the game's text, in Fredoka
@@ -8,9 +8,10 @@ import { onPhone } from './phone'
 //
 // Desktop draws real text in Fredoka (the .ttf files in assets/fonts). The phone app does not load
 // a scene's own font files, and its built-in font sizes and spaces text differently, so on phones
-// every character is instead cut from a white picture of the alphabet (assets/ui/glyphs, baked by
-// tools/ui_atlas.py) and tinted. The text then looks and measures the same on every device. The
-// same trick runs in Boss Fight (Within-Arms-Reach).
+// every character is instead cut from a picture of the alphabet (assets/ui/glyphs, baked by
+// tools/ui_atlas.py). The text then looks and measures the same on every device. The same trick
+// runs in Boss Fight (Within-Arms-Reach). The phone app ignores a picture's tint colour, so the
+// alphabet is baked ready-coloured in each of the UI's text colours and the nearest one is used.
 //
 // 'display' is Fredoka SemiBold (titles, buttons, names, numbers), 'body' is Fredoka Medium
 // (paragraphs). Unless told, a wrapped paragraph is body and anything else is display.
@@ -108,8 +109,32 @@ function layout(face: Face, value: string, size: number, wrapW: number | null): 
   return out
 }
 
+const INK_RGB = GLYPH_INKS.map((h) => [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255])
+const inkCache = new Map<string, string>()
+
+/** The baked text colour nearest to `c` (the phone app can't tint, so it can't be any colour). */
+function inkOf(c: Color4) {
+  const key = `${c.r.toFixed(3)},${c.g.toFixed(3)},${c.b.toFixed(3)}`
+  let ink = inkCache.get(key)
+  if (!ink) {
+    let best = 0
+    let bestD = Infinity
+    INK_RGB.forEach((rgb, i) => {
+      const d = (rgb[0] - c.r) ** 2 + (rgb[1] - c.g) ** 2 + (rgb[2] - c.b) ** 2
+      if (d < bestD) {
+        bestD = d
+        best = i
+      }
+    })
+    ink = GLYPH_INKS[best]
+    inkCache.set(key, ink)
+  }
+  return ink
+}
+
 /** One line of glyphs in a box exactly its own size. */
 function line(t: GlyphTier, s: string, w: number, h: number, size: number, color: Color4, key: string) {
+  const src = `${t.src}_${inkOf(color)}.png`
   const kids: ReactEcs.JSX.Element[] = []
   let x = 0
   let i = 0
@@ -128,7 +153,7 @@ function line(t: GlyphTier, s: string, w: number, h: number, size: number, color
           width: g[5] * size,
           height: t.cell * size
         }}
-        uiBackground={{ texture: { src: t.src }, textureMode: 'stretch', uvs: [g[0], g[1], g[0], g[3], g[2], g[3], g[2], g[1]], color }}
+        uiBackground={{ texture: { src }, textureMode: 'stretch', uvs: [g[0], g[1], g[0], g[3], g[2], g[3], g[2], g[1]] }}
       />
     )
     x += g[6]

@@ -772,9 +772,11 @@ const ParkButton = () => {
   const fs = big ? f(L.m ? 34 : 40) : f(L.m ? 22 : 30)
   const face = Math.round(bh * 0.66)
   const bw = Math.round(label.length * fs * 0.55 + bh * 0.9 + faces.length * (face + 3))
+  // phones: when the pup card along the bottom would run into it, it sits just above the card
+  const lift = L.m && hud.selected && bw + pupCardW() + f(14) * 3 > L.aw ? f(L.m ? 56 : 78) + f(16) + f(6) + f(10) : 0
   const where = big
     ? { position: { left: '50%' as const, top: '50%' as const }, margin: { left: -bw / 2, top: -bh / 2 } }
-    : { position: { left: f(L.m ? 14 : 30), bottom: f(L.m ? 12 : 32) } }
+    : { position: { left: f(L.m ? 14 : 30), bottom: f(L.m ? 12 : 32) + lift } }
   const lipH = Math.round(bh * 0.09)
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', ...where, width: bw, height: bh }}>
@@ -1191,6 +1193,8 @@ const DexCard = (props: { key: string; n: number; id: string; name: string; c: n
 // ---------------------------------------------------------------- admin tools (admin.ts)
 
 let adminOpen = false
+/** Admin: the whole interface tucked away (for screenshots and filming), bar a faint Show UI tab. */
+let uiHidden = false
 /** The server reset needs a second tap within a few seconds. */
 let resetArmedAt = -1
 
@@ -1271,6 +1275,10 @@ const AdminPanel = () => {
       </UiEntity>
       {btn('avtest', 'Avatar test (A to F)', '#3F7FBF', () => {
         adminNote.text = toggleAvatarTest() ? 'Six test avatars, A to F, are in this room. Which letters have a person under them?' : 'Avatar test put away.'
+      })}
+      {btn('hideui', 'Hide UI (for screenshots)', '#3F7FBF', () => {
+        uiHidden = true
+        adminOpen = false
       })}
       {btn('glyphs', glyphTextOn() && !onPhone() ? 'Text: phone letters (on)' : 'Text: phone letters (off)', '#3F7FBF', () => {
         setGlyphText(!(glyphTextOn() && !onPhone()))
@@ -1451,6 +1459,15 @@ const PlayAsk = () => {
   )
 }
 
+/** About how wide the pup card comes out (Fredoka letters average a little over half an em). */
+function pupCardW() {
+  const sub = [hud.breed, hud.traits].filter((x) => !!x).join(' · ')
+  const nameW = (hud.name || hud.breed).length * f(L.m ? 24 : 30) * 0.58
+  const subW = sub.length * f(L.m ? 15 : 18) * 0.55
+  const hearts = MAX_HAPPY * Math.round(f(46) * (L.m ? 0.68 : 0.9))
+  return f(10) + f(L.m ? 56 : 78) + f(16) + Math.max(nameW, subW) + f(14) + hearts + f(L.m ? 18 : 28)
+}
+
 /** The selected pup along the bottom: its face, name, breed and traits, and its hearts. Tap for its profile. */
 const Happiness = () => {
   const i = focusedPupIndex()
@@ -1459,7 +1476,8 @@ const Happiness = () => {
   const sub = [hud.breed, hud.traits].filter((x) => !!x).join(' · ')
   return (
     <Slab
-      tf={{ flexDirection: 'row', alignItems: 'center', padding: { top: f(8), bottom: f(8), left: f(10), right: f(28) }, borderRadius: f(L.m ? 40 : 51) }}
+      // (phones: over to the right, so it sits beside the park button rather than on top of it)
+      tf={{ flexDirection: 'row', alignItems: 'center', padding: { top: f(8), bottom: f(8), left: f(10), right: f(L.m ? 18 : 28) }, borderRadius: f(L.m ? 40 : 51), ...(L.m ? { alignSelf: 'flex-end' as const, margin: { right: f(14) } } : {}) }}
       face={K.cream}
       lip={K.creamLip}
       lipH={f(L.m ? 6 : 8)}
@@ -1477,7 +1495,7 @@ const Happiness = () => {
       </UiEntity>
       <UiEntity uiTransform={{ flexDirection: 'row' }}>
         {Array.from({ length: MAX_HAPPY }, (_, k) => (
-          <Heart key={'h' + k} full={k < hud.happy} k={L.m ? 0.85 : 0.9} />
+          <Heart key={'h' + k} full={k < hud.happy} k={L.m ? 0.68 : 0.9} />
         ))}
       </UiEntity>
     </Slab>
@@ -1629,18 +1647,23 @@ const PhoneMatch = () => {
       </Slab>
     )
   }
+  const colW = (cardW - 100) / 3
+  // a stat row fits its column (phones differ a lot in how much room the explorer leaves us)
+  const rowW = colW + 20
+  const pip = Math.min(26, Math.floor((rowW * 0.55) / 5) - 8)
   const stat = (st: { label: string; value: number }, k: number) => {
     const n = Math.max(0, Math.min(5, Math.round(st.value / 20)))
     return (
-      <UiEntity key={'s' + k} uiTransform={{ width: 380, height: 44, flexDirection: 'row', alignItems: 'center' }}>
-        <Txt textWrap="nowrap" value={st.label} fontSize={24} color={hx(n <= 1 ? K.faint : K.muted)} textAlign="middle-left" uiTransform={{ width: 160, height: 40 }} />
-        {[0, 1, 2, 3, 4].map((i) => (
-          <UiEntity key={'p' + i} uiTransform={{ width: 26, height: 26, borderRadius: 13, margin: { left: 5, right: 5 } }} uiBackground={{ color: hx(i < n ? tone.lip : tone.soft) }} />
-        ))}
+      <UiEntity key={'s' + k} uiTransform={{ width: rowW, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Txt textWrap="nowrap" value={st.label} fontSize={Math.min(24, Math.round(rowW / 12))} color={hx(n <= 1 ? K.faint : K.muted)} textAlign="middle-left" />
+        <UiEntity uiTransform={{ flexDirection: 'row' }}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <UiEntity key={'p' + i} uiTransform={{ width: pip, height: pip, borderRadius: pip / 2, margin: { left: 4, right: 4 } }} uiBackground={{ color: hx(i < n ? tone.lip : tone.soft) }} />
+          ))}
+        </UiEntity>
       </UiEntity>
     )
   }
-  const colW = (cardW - 100) / 3
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { left: 0, top: 0 }, width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' }}>
       <Shade />
@@ -1769,8 +1792,25 @@ const MatchPanel = () => {
 const inMiniGame = () => !!hud.mini || isFirstPerson()
 
 /** The HUD, inside the part of the screen the explorer's own UI leaves free. */
+/** While the UI is hidden: a small, faint tab in the bottom right corner that brings it back. */
+const ShowUiTab = () => (
+  <UiEntity uiTransform={{ width: '100%', height: '100%' }}>
+    <UiEntity
+      uiTransform={{ positionType: 'absolute', position: { bottom: f(L.m ? 8 : 10), right: f(L.m ? 8 : 10) }, height: f(28), padding: { left: f(10), right: f(10) }, borderRadius: f(14), justifyContent: 'center', alignItems: 'center' }}
+      uiBackground={{ color: Color4.create(0.25, 0.2, 0.31, 0.25) }}
+      onMouseDown={() => {
+        markUiPress()
+        uiHidden = false
+      }}
+    >
+      <Txt textWrap="nowrap" value="Show UI" fontSize={f(13)} color={Color4.create(1, 1, 1, 0.55)} />
+    </UiEntity>
+  </UiEntity>
+)
+
 export const uiMenu = () => {
   measure()
+  if (uiHidden) return <ShowUiTab />
   // tapping a pup while the phone panel is open: its menu takes over
   if (hud.menu && panelOpen) panelOpen = false
   const mini = inMiniGame()
