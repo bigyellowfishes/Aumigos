@@ -36,7 +36,7 @@ import {
 import { getParkRoot, PARK_ARRIVE, PARK_Y, parkBirdbath, showPark } from './park'
 import { clearStationFaces, setTutorialPointer, dropNeedIcon, faceUnderRay, needIconIds, needIconUnderRay, setNeedIcon, setStationFaces, Station, StationKind, stationOf, stationRoom, STATIONS, stationUnderRay, toyBasket } from './stations'
 import { buildTouchables, poke, touchUnderRay } from './touch'
-import { buildDog, buildVet, dressAsPlayer, DogModel, playerLook, tintVetAsPlayer, EYE_SCALE_VET, playBark, playPupClip, setPupBreed, VetModel } from './characters'
+import { buildDog, buildVet, dressAsPlayer, setAvatarVisible, DogModel, playerLook, tintVetAsPlayer, EYE_SCALE_VET, playBark, playPupClip, setPupBreed, VetModel } from './characters'
 import { bowlDistance, Pup, PUPS, randomPup, shownHeight } from './pups'
 import { getPlayer } from '@dcl/sdk/players'
 import { bi, Bi, Lang, setLang, t as tl, tr } from './lang'
@@ -3733,7 +3733,7 @@ function vetSystem(dt: number) {
   if (carer && carerDressed) {
     if (phone && carerVisible !== !fpNow) {
       carerVisible = !fpNow
-      VisibilityComponent.createOrReplace(carer, { visible: carerVisible })
+      setAvatarVisible(carer, carerVisible)
     }
     else if (fpNow) Transform.getMutable(carer).scale = { x: 0, y: 0, z: 0 }
   }
