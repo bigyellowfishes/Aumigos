@@ -237,6 +237,7 @@ export function dressAsPlayer(e: Entity): boolean {
   // wait for the actual avatar: on a phone the player turns up before their body shape and
   // wearables do, and a copy built from nothing would be invisible
   if (!me || !me.avatar?.bodyShapeUrn || !me.wearables?.length) return false
+  hideWhileDressing(e)
   AvatarShape.createOrReplace(e, {
     id: 'carer',
     name: '',
@@ -286,8 +287,59 @@ export function devStridingInPlace(): number {
   return allDogs.filter((d) => isStride(d.clip) && (d.still ?? 0) > STILL_SECS + 0.1 && Transform.getOrNull(d.root)).length
 }
 
-/** Whether each avatar was last shown or hidden (so a phone only hears about changes). */
+// ---------------------------------------------------------------- avatars on phones
+// The phone explorer (Godot, checked with the Admin avatar test, Dec 2026) only draws an avatar
+// that was made hidden and then shown: one that's visible from the start never turns up, whatever
+// its size, parent or outfit. So on phones every avatar is hidden just before it's dressed and
+// shown a moment later. Meanwhile the game can still say whether it wants it seen; that's applied
+// once the wait is over.
+
+/** Whether each avatar should be seen (as the game last asked). */
 const avatarShown = new Map<Entity, boolean>()
+/** Avatars just dressed on a phone, and how long until they're shown. */
+const dressing = new Map<Entity, number>()
+/** What the phone has actually been told, so it only hears about changes. */
+const avatarSent = new Map<Entity, boolean>()
+const SHOW_AFTER = 1
+
+function sendVisible(e: Entity, visible: boolean) {
+  if (avatarSent.get(e) === visible && VisibilityComponent.has(e)) return
+  avatarSent.set(e, visible)
+  VisibilityComponent.createOrReplace(e, { visible })
+}
+
+/**
+ * Call just before giving an entity its AvatarShape (or changing it). On a phone the avatar is
+ * hidden now and shown a moment later (unless the game has hidden it meanwhile).
+ */
+export function hideWhileDressing(e: Entity) {
+  if (!onPhone()) return
+  dressing.set(e, SHOW_AFTER)
+  sendVisible(e, false)
+}
+
+/** Shows or hides an avatar by its visibility (phones; while it's still being dressed, later). */
+export function setAvatarVisible(e: Entity, shown: boolean) {
+  avatarShown.set(e, shown)
+  if (!dressing.has(e)) sendVisible(e, shown)
+}
+
+engine.addSystem(function avatarDressingSystem(dt: number) {
+  for (const [e, t] of dressing) {
+    if (!Transform.getOrNull(e)) {
+      dressing.delete(e)
+      avatarShown.delete(e)
+      avatarSent.delete(e)
+      continue
+    }
+    if (t - dt > 0) {
+      dressing.set(e, t - dt)
+      continue
+    }
+    dressing.delete(e)
+    sendVisible(e, avatarShown.get(e) ?? true)
+  }
+})
 
 /**
  * Shows or hides an avatar (an AvatarShape) at this size. On a computer it's shrunk to nothing to
@@ -299,8 +351,5 @@ export function showAvatar(e: Entity, shown: boolean, size: number) {
   const s = phone || shown ? size : 0
   const t = Transform.getMutable(e)
   if (t.scale.x !== s || t.scale.y !== s || t.scale.z !== s) t.scale = { x: s, y: s, z: s }
-  if (phone && avatarShown.get(e) !== shown) {
-    avatarShown.set(e, shown)
-    VisibilityComponent.createOrReplace(e, { visible: shown })
-  }
+  if (phone) setAvatarVisible(e, shown)
 }

@@ -2,7 +2,7 @@ import { AvatarShape, Billboard, BillboardMode, engine, Entity, Schemas, TextSha
 import { Color3, Color4, Vector3 } from '@dcl/sdk/math'
 import { isServer, registerMessages } from '@dcl/sdk/network'
 import { getPlayer } from '@dcl/sdk/players'
-import { buildDog, DogModel, playPupClip, setPupBreed, showAvatar } from './characters'
+import { buildDog, DogModel, hideWhileDressing, playPupClip, setPupBreed, showAvatar } from './characters'
 import { AVATAR_SCALE } from './config'
 import { t } from './lang'
 import { carerPose, isInPark, parkPups, parkTapHandlers, startPlaydate } from './game'
@@ -165,6 +165,7 @@ const me = () => (getPlayer()?.userId ?? '').toLowerCase()
 /** Dresses a visiting carer as that player's own avatar (or a stand-in look until we know it). */
 function dressPeer(e: Entity, address: string, name: string): boolean {
   const p = getPlayer({ userId: address })
+  hideWhileDressing(e)
   if (p?.avatar) {
     AvatarShape.createOrReplace(e, {
       id: address,

@@ -1,6 +1,6 @@
 import { AvatarShape, Billboard, BillboardMode, engine, Entity, TextShape, Transform } from '@dcl/sdk/ecs'
 import { Color3, Color4, Vector3 } from '@dcl/sdk/math'
-import { buildDog, buildVet, DogModel, playPupClip, showAvatar, VetModel } from './characters'
+import { buildDog, buildVet, DogModel, hideWhileDressing, playPupClip, showAvatar, VetModel } from './characters'
 import { AVATAR_SCALE } from './config'
 import { t } from './lang'
 import { claimIntroPup, finishIntro, introCarer, introPupPos, introSay, isInPark, parkTapHandlers, setIntroPup } from './game'
@@ -118,6 +118,7 @@ function buildWalker(i: number, start: number) {
     avatar = engine.addEntity()
     Transform.create(avatar, { parent: getParkRoot(), position: Vector3.create(p.x, PARK_Y, p.z), scale: Vector3.create(AVATAR_SCALE, AVATAR_SCALE, AVATAR_SCALE) })
     const W = (id: string) => `urn:decentraland:off-chain:base-avatars:${id}`
+    hideWhileDressing(avatar)
     AvatarShape.create(avatar, {
       id: `walker-${i}`,
       name: '', // no name tags
