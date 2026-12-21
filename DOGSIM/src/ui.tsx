@@ -538,7 +538,7 @@ const PupsControl = (props: { b: (n: number) => number }) => {
     <UiEntity uiTransform={{ height: b(36), flexDirection: 'row', alignItems: 'center', padding: { left: b(12), right: b(5) }, margin: { right: b(6) }, borderRadius: b(18) }} uiBackground={{ color: hx(K.white) }}>
       <Txt textWrap="nowrap" value={t('Pups', 'Filhotes')} fontSize={b(12)} color={MUTED} uiTransform={{ margin: { right: b(6) } }} />
       {round('minus', canLess, 'less', () => changeWantPups(-1))}
-      <Txt textWrap="nowrap" value={String(n)} fontSize={b(18)} color={INK} uiTransform={{ width: b(26) }} />
+      <Txt textWrap="nowrap" value={String(n)} fontSize={b(18)} color={INK} uiTransform={{ width: b(26), height: b(24) }} />
       {round('plus', canMore, 'more', () => changeWantPups(1))}
     </UiEntity>
   )
