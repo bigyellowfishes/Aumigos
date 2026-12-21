@@ -72,6 +72,7 @@ import {
   setDogSpace,
   setPlayerSpace,
   showMarker,
+  spawnCoins,
   spawnHeart as heartAnywhere,
   makeVoice,
   useVoice,
@@ -135,8 +136,6 @@ export const hud = {
   tipIcon: 'assets/ui/needs/Walk.png',
   /** The tutorial's arrow pointing at a button: Go to Park / Go home ('park'), or nothing. */
   tutPoint: '' as '' | 'park' | 'mini' | 'match',
-  /** Coins just earned (shown beside your coins for a moment). */
-  coinGain: null as null | { n: number; t: number },
   /** The bath mini game's panel: a title, what to do, and progress. */
   mini: null as null | { title: string; hint: string; done: number; total: number; buttons?: string[]; recipe?: { name: string; done: boolean }[] },
   /** A mini game's first-person view: on, stepped out of ('off'), or none to offer. */
@@ -858,10 +857,16 @@ export function buyPlace(): boolean {
   return true
 }
 
-/** Earns coins, with a little "+n" by your coins. */
-function earnCoins(n: number) {
+/**
+ * Earns coins, with a little green "+n" floating up in the world: over the current pup if it earned
+ * them (overPup) and you're there to see it, otherwise over your carer.
+ */
+function earnCoins(n: number, overPup = false) {
   addCoins(n)
-  hud.coinGain = { n: (hud.coinGain && hud.coinGain.t > 0 ? hud.coinGain.n : 0) + n, t: 2.2 }
+  const here = vetSpace()
+  // (over the pup it starts above its speech bubble, as it says thank you at the same moment)
+  if (overPup && dogRoom === here) spawnCoins(n, spaceRoot(here), dogPos.x, dogY + dogTop() + 0.45, dogPos.z)
+  else spawnCoins(n, spaceRoot(here), vetPos.x, vetY + 0.85, vetPos.z)
 }
 
 /** A centre pup waiting for a kennel to open up again (adopted, and over the limit). */
@@ -3162,7 +3167,7 @@ function meetNeed(kind: NeedKind): boolean {
   }
   // the last heart always comes from the cuddle
   hud.happy = Math.min(MAX_HAPPY - 1, hud.happy + 1)
-  earnCoins(COINS_PER_JOB)
+  earnCoins(COINS_PER_JOB, true)
   hud.message = needHint()
   say(t.thanks, 1.4)
   dogState = 'happy'
@@ -5147,10 +5152,6 @@ function dogSystem(dt: number) {
   if (hud.stamp) {
     hud.stamp.t -= dt
     if (hud.stamp.t <= 0) hud.stamp = null
-  }
-  if (hud.coinGain) {
-    hud.coinGain.t -= dt
-    if (hud.coinGain.t <= 0) hud.coinGain = null
   }
   focusedSlot = cur
   for (const sl of slots.slice())

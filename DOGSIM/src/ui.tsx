@@ -502,15 +502,13 @@ export function devClosePanel() {
   panelOpen = false
 }
 
-/** Your coins in a peach chip, with a "+n" for a moment after you earn some. */
+/** Your coins in a peach chip. (The green "+n" when you earn some pops up in the world: see effects.ts.) */
 const CoinsBadge = (props: { b: (n: number) => number }) => {
   const b = props.b
-  const gain = hud.coinGain
   return (
     <UiEntity uiTransform={{ height: b(36), flexDirection: 'row', alignItems: 'center', padding: { left: b(10), right: b(12) }, margin: { right: b(6) }, borderRadius: b(18) }} uiBackground={{ color: hx(TONES.peach.soft) }}>
       <UiEntity uiTransform={{ width: b(20), height: b(20), margin: { right: b(6) } }} uiBackground={{ textureMode: 'stretch', texture: { src: 'assets/ui/coin.png' } }} />
       <Txt textWrap="nowrap" value={String(coins())} fontSize={b(18)} color={hx(TONES.peach.ink)} textAlign="middle-left" />
-      {gain ? <Txt textWrap="nowrap" value={`+${gain.n}`} fontSize={b(15)} color={hx(K.done)} textAlign="middle-left" uiTransform={{ margin: { left: b(6) } }} /> : null}
     </UiEntity>
   )
 }
@@ -926,13 +924,17 @@ const TipBanner = () => {
   )
 }
 
-/** How wide the desktop top bar's contents are at the design's size (1.5x its 1280px board). */
+/**
+ * The room the desktop top bar allows for its contents at the design's size (1.5x its 1280px board).
+ * Only used to scale it down on narrow screens: the bar itself is as wide as what's in it.
+ */
 const TOPBAR_W = 1960
 
 /**
  * Desktop: the top bar, as on the HUD board. The Aumigos wordmark, where you are and the star
  * rating, the three totals, the pups stepper and your coins; then the Doggidex, Top do dia, music
- * and the language flags on the right.
+ * and the language flags. No width is set, so it hugs its contents: add or remove something and
+ * the bar grows or shrinks to match, staying centred.
  */
 const TopBar = () => {
   const k = Math.min(1.5, (1.5 * (L.aw - 32)) / TOPBAR_W)
@@ -940,7 +942,7 @@ const TopBar = () => {
   const divider = (key: string) => <UiEntity key={key} uiTransform={{ width: 2, height: b(36), margin: { left: b(4), right: b(10) } }} uiBackground={{ color: hx(K.creamLip) }} />
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: b(14), left: 0 }, width: '100%', flexDirection: 'row', justifyContent: 'center' }}>
-      <Panel tf={{ width: L.aw - 2 * b(16), height: b(68) + f(8), borderRadius: b(34), flexDirection: 'row', alignItems: 'center', padding: { left: b(14), right: b(10) } }}>
+      <Panel tf={{ height: b(68) + f(8), borderRadius: b(34), flexDirection: 'row', alignItems: 'center', padding: { left: b(14), right: b(10) } }}>
         <UiEntity uiTransform={{ width: b(110), height: b(34), margin: { right: b(10) } }} uiBackground={{ textureMode: 'stretch', texture: { src: 'assets/ui/aumigos_wordmark.png' } }} />
         {divider('d1')}
         {/* where you are, and how the centre is doing */}
@@ -959,7 +961,6 @@ const TopBar = () => {
           </UiEntity>
         </UiEntity>
         <CoinsBadge b={b} />
-        <UiEntity uiTransform={{ flexGrow: 1 }} />
         <Btn
           label={`Doggidex ${stampedCount()}/${PUPS.length}`}
           tone="pink"

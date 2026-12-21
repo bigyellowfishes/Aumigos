@@ -3,11 +3,20 @@ import { Color4, Vector3 } from '@dcl/sdk/math'
 import { FLOOR_Y } from './config'
 import { group, model, part, setPos, setScale } from './parts'
 
-// Floating hearts, a speech bubble over the pup, and a little ring where you click.
+// Floating hearts, a speech bubble over the pup, a green "+5" when you earn coins, and a little ring
+// where you click.
 
 type Heart = { e: Entity; t: number; x: number; y: number; z: number; drift: number; size: number }
 const hearts: Heart[] = []
 const HEART_LIFE = 1.5
+
+/** The "+n" that floats up when you earn coins (a few, so quick earnings can overlap). */
+type CoinPop = { e: Entity; t: number; x: number; y: number; z: number }
+const coinPops: CoinPop[] = []
+/** How long a coin pop-up lasts (seconds), how far it floats up (metres), and its text size. */
+const COIN_POP_LIFE = 1.6
+const COIN_POP_RISE = 0.35
+const COIN_POP_SIZE = 1.3
 
 /**
  * Each pup has its own voice: a speech bubble ("Woof!") and a needs bubble ("Hungry · Muddy",
@@ -28,6 +37,20 @@ export function setupEffects() {
     model(e, 'heart.glb', [0, 0, 0])
     setScale(e, 0, 0, 0)
     hearts.push({ e, t: -1, x: 0, y: 0, z: 0, drift: 0, size: 0.1 })
+  }
+
+  for (let i = 0; i < 4; i++) {
+    const e = group(undefined, [8, -5, 8])
+    setScale(e, 0, 0, 0)
+    Billboard.create(e, { billboardMode: BillboardMode.BM_ALL })
+    TextShape.create(e, {
+      text: '',
+      fontSize: COIN_POP_SIZE,
+      textColor: Color4.fromHexString('#2FA866'),
+      outlineColor: Color4.White(),
+      outlineWidth: 0.25
+    })
+    coinPops.push({ e, t: -1, x: 0, y: 0, z: 0 })
   }
 
   cur = makeVoice()
@@ -116,6 +139,18 @@ export function spawnHeart(x: number, y: number, z: number) {
   h.size = 0.07 + Math.random() * 0.05
 }
 
+/** Coins earned: a small green "+n" that pops up at (x, y, z) in this room and floats away. */
+export function spawnCoins(n: number, space: Entity, x: number, y: number, z: number) {
+  // a free one, or the one that has been up the longest
+  const c = coinPops.find((c) => c.t < 0) ?? coinPops.reduce((a, b) => (b.t > a.t ? b : a))
+  setParent(c.e, space)
+  TextShape.getMutable(c.e).text = `+${n}`
+  c.t = 0
+  c.x = x
+  c.y = y
+  c.z = z
+}
+
 /** Shows a short word above the pup, e.g. 'Woof!' or 'zzz'. */
 export function say(text: string, seconds = 1.4) {
   TextShape.getMutable(cur.bubble).text = text
@@ -147,6 +182,21 @@ function effectsSystem(dt: number) {
     const s = h.size * pop
     setScale(h.e, s, s, s)
     setPos(h.e, h.x + Math.sin(h.t * 5 + h.drift) * 0.04, h.y + k * 0.45, h.z + Math.cos(h.t * 4 + h.drift) * 0.03)
+  }
+
+  for (const c of coinPops) {
+    if (c.t < 0) continue
+    c.t += dt
+    const k = c.t / COIN_POP_LIFE
+    if (k >= 1) {
+      c.t = -1
+      setScale(c.e, 0, 0, 0)
+      continue
+    }
+    // Pop in a touch too big and settle, float up slowing down, then shrink away.
+    const s = k < 0.12 ? (k / 0.12) * 1.25 : k < 0.22 ? 1.25 - ((k - 0.12) / 0.1) * 0.25 : k > 0.75 ? (1 - k) / 0.25 : 1
+    setScale(c.e, s, s, s)
+    setPos(c.e, c.x, c.y + (1 - (1 - k) * (1 - k)) * COIN_POP_RISE, c.z)
   }
 
   for (const v of voices) {
