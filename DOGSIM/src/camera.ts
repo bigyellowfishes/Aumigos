@@ -1,4 +1,4 @@
-import { engine, Entity, MainCamera, Transform, UiCanvasInformation, VirtualCamera } from '@dcl/sdk/ecs'
+import { Billboard, engine, Entity, MainCamera, TextShape, Transform, UiCanvasInformation, VirtualCamera } from '@dcl/sdk/ecs'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
 import {
   CAM_ELEVATION_DEG,
@@ -284,6 +284,20 @@ export function setParkFirstPerson(view: { eye: P3; look: P3 } | null) {
 export function isParkFirstPerson() {
   return parkFp !== null && inPark
 }
+
+/**
+ * No floating text while you play fetch through your own eyes: the speech bubbles over people and
+ * pups (anything with words on a billboard) would hang right in front of your face. This runs after
+ * every other system, so whatever grew a bubble this frame, it's shrunk away again before drawing;
+ * once you're back in the normal view the bubbles' own systems bring them back.
+ */
+engine.addSystem(() => {
+  if (!isParkFirstPerson()) return
+  for (const [e] of engine.getEntitiesWith(TextShape, Billboard, Transform)) {
+    const sc = Transform.get(e).scale
+    if (sc.x !== 0 || sc.y !== 0 || sc.z !== 0) Transform.getMutable(e).scale = Vector3.Zero()
+  }
+}, -1000)
 
 /** The first-person view in use (room frame) and its lens, or null. */
 export function firstPersonView(): { eye: P3; look: P3; fov: number } | null {

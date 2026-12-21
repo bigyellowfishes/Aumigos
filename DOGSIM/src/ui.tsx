@@ -853,7 +853,9 @@ const IntroPanel = () => {
   const face = f(L.m ? 84 : 120)
   const sideW = f(L.m ? 140 : 170)
   const bob = Math.abs(Math.sin(Date.now() / 220)) * f(8)
-  const Side = (props: { key: string; breed: string; name: string; on: boolean; mine: boolean }) => (
+  // (a plain function, not a component: a component made inside here would be a new kind each
+  // frame, so the face and name would be thrown away and rebuilt every frame and never load)
+  const side = (props: { key: string; breed: string; name: string; on: boolean; mine: boolean }) => (
     <UiEntity key={props.key} uiTransform={{ width: sideW, flexDirection: 'column', alignItems: 'center' }}>
       <UiEntity
         uiTransform={{ width: face, height: face, margin: { bottom: props.on ? bob : 0 }, borderRadius: face / 2, borderWidth: f(6), borderColor: hx(props.on ? TONES.pink.face : K.white), justifyContent: 'center', alignItems: 'center' }}
@@ -869,7 +871,7 @@ const IntroPanel = () => {
   const grumps = it.maxGrumps > 9 ? 0 : it.maxGrumps
   return (
     <Panel tf={{ positionType: 'absolute', position: { left: '50%', top: f(L.m ? 12 : 27) }, margin: { left: -W / 2 }, width: W, borderRadius: f(L.m ? 30 : 48), padding: { left: f(24), right: f(24), top: f(20), bottom: f(20) }, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <Side key="m" breed={it.mine.breed} name={it.mine.name} on={!over && it.ready && it.turn !== 1} mine />
+      {side({ key: 'm', breed: it.mine.breed, name: it.mine.name, on: !over && it.ready && it.turn !== 1, mine: true })}
       <UiEntity uiTransform={{ width: W - 2 * sideW - f(60), flexDirection: 'column', alignItems: 'center' }}>
         {/* hearts for taking turns */}
         <UiEntity uiTransform={{ flexDirection: 'row' }}>
@@ -897,7 +899,7 @@ const IntroPanel = () => {
           onPress={() => introAction('stop')}
         />
       </UiEntity>
-      <Side key="t" breed={it.theirs.breed} name={it.theirs.name} on={!over && it.ready && it.turn !== 0} mine={false} />
+      {side({ key: 't', breed: it.theirs.breed, name: it.theirs.name, on: !over && it.ready && it.turn !== 0, mine: false })}
     </Panel>
   )
 }

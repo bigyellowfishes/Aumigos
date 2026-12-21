@@ -6,7 +6,10 @@ UI (see src/text.tsx). Desktop uses the real fonts in assets/fonts. Each face is
 sizes so text is never shrunk more than about 2x (the UI has no mipmaps).
 
 Faces: 'display' is Fredoka SemiBold (titles, buttons, names, numbers), 'body' is Fredoka Medium
-(paragraphs). Both are static cuts of the variable Fredoka font, made with fontTools.
+(paragraphs). Both are static cuts of the variable Fredoka font (tools/fonts/Fredoka.ttf), made here
+with fontTools. The variable font builds some letters from overlapping pieces (the stems of d and
+k, the bar of t, x); the cuts merge those overlaps, or the game's text leaves thin seams where they
+cross. (Needs pip install skia-pathops.)
 
 Run from the project root:  python3 tools/ui_atlas.py
 Writes assets/ui/glyphs/*.png and src/glyphs.ts.
@@ -15,6 +18,8 @@ import json
 import math
 import os
 from PIL import Image, ImageDraw, ImageFont
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'assets', 'ui', 'glyphs')
@@ -30,6 +35,18 @@ CHARS = (
     + '·×…–—‘’“”°−ºª'
 )
 ATLAS_W = 2048
+
+
+WEIGHTS = {'assets/fonts/Fredoka-SemiBold.ttf': 600, 'assets/fonts/Fredoka-Medium.ttf': 500}
+
+
+def cut_fonts():
+    """The static weights the game loads on desktop, with overlapping pieces merged."""
+    os.makedirs(os.path.join(ROOT, 'assets', 'fonts'), exist_ok=True)
+    for path, w in WEIGHTS.items():
+        f = TTFont(os.path.join(ROOT, 'tools', 'fonts', 'Fredoka.ttf'))
+        inst = instancer.instantiateVariableFont(f, {'wght': w, 'wdth': 100}, overlap=instancer.OverlapMode.REMOVE)
+        inst.save(os.path.join(ROOT, path))
 
 
 def bake(name, path, size):
@@ -80,6 +97,7 @@ def bake(name, path, size):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    cut_fonts()
     data = {}
     for name, (path, sizes) in FONTS.items():
         data[name] = []
