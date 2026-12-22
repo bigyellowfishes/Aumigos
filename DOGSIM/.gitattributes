@@ -1,0 +1,2 @@
+# Store ad videos with Git LFS
+marketing/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
