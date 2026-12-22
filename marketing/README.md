@@ -2,13 +2,17 @@
 
 Finished ads, stills, thumbnails, brand files, ad copy and targeting for Aumigos. It sits at the top of the repo, beside `DOGSIM/` (the scene) and `Design/`, so it never deploys with the scene. The videos are stored with Git LFS.
 
+## Marketing plan
+
+[`marketing-plan.md`](marketing-plan.md): goals and measures, markets, message, platforms, the Round 1 test, tracking, launch checks and the decisions still needed. **Draft, waiting for sign-off.**
+
 ## Targeting guide
 
-Not built yet. It needs the community research in `bat-signals/` first (see `bat-signals/README.md`). When it is built:
+**[Suggested Aumigos ad targeting](https://claude.ai/artifact/D4LP6UcS5pAnkWsp7xStQ1)**: who to target in Brazil and English-speaking markets, age and gender per ad group, paste-ready hashtags and search terms, words to use and avoid, and how to judge the test. Suggested, waiting for sign-off.
 
-- Targeting guide: link to the published page goes here
-- All lists in one file: `bat-signals/targeting-lists/all_targeting_lists.csv`
-- Upload-ready lists: `bat-signals/targeting-lists/`
+- All lists in one file: [`bat-signals/targeting-lists/all_targeting_lists.csv`](bat-signals/targeting-lists/all_targeting_lists.csv)
+- Upload-ready lists: [`bat-signals/targeting-lists/`](bat-signals/targeting-lists/)
+- The research behind it: [`bat-signals/`](bat-signals/)
 
 ## Video ads
 
@@ -51,7 +55,7 @@ Every size in English and Portuguese, in `stills/`, named `aumigos_still_<lang>_
 
 ## Still blocking paid runs
 
-- **Targeting:** no community research or targeting guide yet.
+- **Targeting:** suggested guide done; the owner signs off the groups, ages and countries, and each ad group's audience size is checked in the tools.
 - **Other shapes:** Reddit has no 9:16, so it needs a 4:5 cut (mobile) and a 16:9 or 1:1 cut (desktop). YouTube in-stream and Google App campaigns need 16:9 or 1:1. These need the source footage and edit, not a resize of the 9:16.
 - **Shorter cuts:** a 15 s and a 6 s version, once the 27 s is approved.
 - **Sign-off:** the owner approves the ad copy, and a native speaker checks every Portuguese line (video captions, stills, copy).

@@ -1,0 +1,1070 @@
+{
+ "title": "Suggested Aumigos ad targeting",
+ "game": "Aumigos",
+ "logo": "logo.png",
+ "moth": "icon.png",
+ "lists_web": "https://github.com/bigyellowfishes/DOGSIM/blob/main/marketing/bat-signals/targeting-lists/",
+ "lists_local": "../targeting-lists/",
+ "headline": "Suggested targeting for the first ad test",
+ "lead": "A suggestion from the game team for the marketing department. Show the same video to three communities and to one broad control group: the community that brings players into the game for the least money wins round two. We suggest running Brazil and English-speaking markets as separate campaigns. Adapt anything that doesn't fit your tools or budget.",
+ "setup": [
+  "TikTok: one campaign per market. Each campaign has ad groups A, B and C for the communities, and D, a broad control. Brazil also has E, women 35-44. Give every ad group the same budget.",
+  "Google Demand Gen: the same ad groups, using custom segments with optimized targeting off. Until there is a 16:9 or 1:1 cut, use YouTube Shorts and the stills.",
+  "Google App campaign: add A, B and C as audience signals. These guide Google's targeting but don't restrict it, so this campaign's results are blended.",
+  "Every ad group runs the same \"features\" video (27 s, 9:16) in the market's language: the Brazilian Portuguese cut or the English cut. Change only the audience."
+ ],
+ "markets": [
+  {
+   "id": "br",
+   "name": "Brazil",
+   "short": "BR",
+   "lang": "Brazilian Portuguese. Every Portuguese item has its English meaning beside it; interests are chosen in the English menus as usual",
+   "intro": "Brazil comes first: the game opens in Portuguese, and the research found the strongest cues here.",
+   "demo": [
+    [
+     "A (caramelo fans)",
+     "All genders, 18-44",
+     "The caramelo is loved nationally; the research has no age or gender split."
+    ],
+    [
+     "B (Pou generation)",
+     "All genders, 18-34",
+     "Pou came out in 2012, so its first players are now about 18-30. Never under 18."
+    ],
+    [
+     "C (adoption cause)",
+     "Women, 25-44",
+     "A judgement: the research has no age or gender data for this group."
+    ],
+    [
+     "D (broad control)",
+     "All genders, 18-44",
+     "The baseline for gender and age."
+    ],
+    [
+     "E (age test)",
+     "Women, 35-44, no interests",
+     "Pesquisa Game Brasil: the typical Brazilian player is a woman around 35 on a smartphone (BR row 12). This group tests that."
+    ],
+    [
+     "Google App campaign",
+     "Can't be set",
+     "Google doesn't apply age or gender targeting to App campaigns for installs."
+    ]
+   ],
+   "demo_note": "The platforms' age buckets are 18-24, 25-34 and 35-44. Every group is 18+: many Portuguese \"dog games\" are made for young children (BR row 14), and the ads must not reach them.",
+   "groups": [
+    {
+     "L": "A",
+     "name": "Vira-lata caramelo fans",
+     "key": 3,
+     "src": "Netflix and the press, Petlove (BR research)",
+     "who": "Brazilians who love the vira-lata caramelo, the caramel-coloured mutt that has become a national meme and symbol. Many watched Caramelo, Netflix's most-watched Brazilian film ever, in late 2025.",
+     "fit": "Caramelo, a vira-lata caramelo, lives in our park and plays with your pups. The pups have names Brazilians really give their dogs: Mel, Luna, Amora.",
+     "warn": "The pups you rehome in the game are pedigree breeds; Caramelo is the park dog, not one you rehome. Show him as he is. Never use images of the Netflix film or its dog.",
+     "sig": [
+      [
+       "The caramelo is Brazil's unofficial symbol",
+       "Memes, videos, petitions, a Carnival parade and a bill to make it cultural heritage.",
+       "BR rows 2-3"
+      ],
+      [
+       "A feel-good caramelo film, seen by millions",
+       "Caramelo passed 50 million views and reached the global top 3 in its first week.",
+       "BR row 4"
+      ],
+      [
+       "Real dog names",
+       "Mel, Luna and Amora are Brazil's most popular dog names; mixed breeds top the list for the tenth year.",
+       "BR row 7"
+      ],
+      [
+       "A very big audience",
+       "About 60 million dogs; the third-largest pet population in the world.",
+       "BR row 8"
+      ]
+     ],
+     "say": [
+      [
+       "vira-lata caramelo",
+       "caramel mutt"
+      ],
+      [
+       "caramelo",
+       "caramel (the dog)"
+      ],
+      [
+       "SRD",
+       "mixed breed"
+      ],
+      [
+       "cachorro",
+       "dog"
+      ],
+      [
+       "filhote",
+       "pup"
+      ],
+      [
+       "fofo",
+       "cute"
+      ]
+     ],
+     "no": [
+      "the Netflix film's images, title art or dog (Amendoim)",
+      "\"rescue the strays\" or anything sad about street dogs"
+     ],
+     "lines": [
+      "ESCOLHA O LAR PERFEITO PARA CADA FILHOTE. (Choose the perfect home for every pup.)",
+      "PASSEIE NO PARQUE. (Walk in the park.)"
+     ],
+     "interests": "Pets, Dogs, Movies & TV, Casual games",
+     "lists": {
+      "tiktok_hashtags": [
+       [
+        "#viralatacaramelo",
+        "caramel mutt"
+       ],
+       [
+        "#caramelo",
+        "caramelo"
+       ],
+       [
+        "#viralata",
+        "mutt"
+       ],
+       [
+        "#cachorrocaramelo",
+        "caramel dog (suggested, check reach)"
+       ],
+       [
+        "#srd",
+        "mixed breed (suggested, check reach)"
+       ],
+       [
+        "#cachorrofofo",
+        "cute dog (suggested, check reach)"
+       ]
+      ],
+      "google_search_terms": [
+       [
+        "vira-lata caramelo",
+        "caramel mutt"
+       ],
+       [
+        "cachorro caramelo",
+        "caramel dog"
+       ],
+       [
+        "filme caramelo",
+        "Caramelo film"
+       ],
+       [
+        "caramelo netflix",
+        "Caramelo on Netflix"
+       ],
+       [
+        "cachorro fofo",
+        "cute dog"
+       ],
+       [
+        "vídeos de cachorro",
+        "dog videos"
+       ],
+       [
+        "jogo de cachorro para celular",
+        "dog game for phone"
+       ]
+      ],
+      "google_apps_urls": [
+       [
+        "app: Petz",
+        "Brazilian pet-shop chain"
+       ],
+       [
+        "app: Cobasi",
+        "Brazilian pet-shop chain"
+       ],
+       [
+        "app: Petlove",
+        "Brazilian pet shop and pet plans"
+       ]
+      ]
+     },
+     "draft": [
+      "Cuide de filhotes, passeie com o Caramelo no parque e escolha o lar perfeito para cada um. Grátis no app Decentraland.",
+      "Look after pups, walk with Caramelo in the park and choose the perfect home for each one. Free in the Decentraland app."
+     ]
+    },
+    {
+     "L": "B",
+     "name": "Pou-generation players",
+     "key": 1,
+     "src": "Pou downloads, Mobile Time and TecMundo (BR research)",
+     "who": "Brazilians who looked after Pou on their phones. Brazil downloaded Pou more than any other country (80 million by 2016), and a Pou 3D came out in December 2025.",
+     "fit": "Aumigos is caring for a pet on your phone, grown up: feed, bath, play and teach tricks, with real pups.",
+     "sig": [
+      [
+       "Brazil is Pou's biggest country",
+       "80 million of Pou's 400 million downloads by 2016 were in Brazil.",
+       "BR row 10"
+      ],
+      [
+       "The nostalgia is live",
+       "Pou 3D (Dec 2025) won Brazilian players over again.",
+       "BR row 10"
+      ],
+      [
+       "Brazilian Pou-likes exist",
+       "My Boo, by Tapps Games, is a Brazilian virtual pet game.",
+       "BR row 11"
+      ]
+     ],
+     "say": [
+      [
+       "bichinho virtual",
+       "virtual pet"
+      ],
+      [
+       "cuidar",
+       "look after"
+      ],
+      [
+       "jogos fofos",
+       "cute games"
+      ],
+      [
+       "celular",
+       "phone"
+      ]
+     ],
+     "no": [
+      "kids' wording such as \"para crianças\" (for kids) (BR row 14)",
+      "coins, prizes or anything that sounds like earning"
+     ],
+     "lines": [
+      "HORA DO BANHO. (Bath time.)",
+      "ENSINE TRUQUES. (Teach tricks.)",
+      "BRINQUE DE BOLINHA. (Play fetch.)"
+     ],
+     "interests": "Casual games, Simulation games, Pets",
+     "lists": {
+      "tiktok_hashtags": [
+       [
+        "#pou",
+        "Pou"
+       ],
+       [
+        "#bichinhovirtual",
+        "virtual pet (suggested, check reach)"
+       ],
+       [
+        "#jogosfofos",
+        "cute games (suggested, check reach)"
+       ],
+       [
+        "#nintendogs",
+        "Nintendogs"
+       ],
+       [
+        "#jogosmobile",
+        "mobile games (suggested, check reach)"
+       ]
+      ],
+      "google_search_terms": [
+       [
+        "pou",
+        "Pou"
+       ],
+       [
+        "pou 3d",
+        "Pou 3D"
+       ],
+       [
+        "jogos como pou",
+        "games like Pou"
+       ],
+       [
+        "bichinho virtual",
+        "virtual pet"
+       ],
+       [
+        "jogo de cuidar de cachorro",
+        "dog care game"
+       ],
+       [
+        "jogos fofos celular",
+        "cute games on phone"
+       ],
+       [
+        "nintendogs",
+        "Nintendogs"
+       ]
+      ],
+      "google_apps_urls": [
+       [
+        "app: Pou",
+        "virtual pet"
+       ],
+       [
+        "app: My Boo",
+        "Brazilian virtual pet (Tapps Games)"
+       ]
+      ]
+     },
+     "draft": [
+      "Lembra de cuidar do seu bichinho no celular? Agora são filhotes de verdade para banhar, alimentar e treinar. Grátis no app Decentraland.",
+      "Remember looking after your pet on your phone? Now it's real pups to bath, feed and train. Free in the Decentraland app."
+     ]
+    },
+    {
+     "L": "C",
+     "name": "Adoption supporters",
+     "key": 0,
+     "src": "NGO and brand campaigns in the press (BR research)",
+     "who": "Brazilians who share \"não compre, adote\" (don't buy, adopt) and follow adoption campaigns by NGOs, brands and celebrities. Adoption is linked to the caramelo in people's minds right now.",
+     "fit": "The whole game is about finding each pup the right family: a happy ending every time.",
+     "warn": "No key evidence row for this group yet: treat it as a test. Abandonment is a real and painful issue in Brazil (about 30 million street animals, BR row 9). Never suggest the game helps real animals, and never show sad street scenes.",
+     "sig": [
+      [
+       "Adoption is in the news",
+       "Netflix ran an adoption campaign with Instituto Caramelo and 12 NGOs alongside the film.",
+       "BR row 5"
+      ],
+      [
+       "Brands are celebrating mutts",
+       "Pedigree's \"Vira-lata\" campaign; its adoption platform jumped 218% in a month.",
+       "BR row 6"
+      ],
+      [
+       "A date to watch",
+       "4 April, World Street Animals Day, when adoption campaigns run.",
+       "BR row 15"
+      ]
+     ],
+     "say": [
+      [
+       "adote",
+       "adopt"
+      ],
+      [
+       "lar",
+       "home"
+      ],
+      [
+       "família",
+       "family"
+      ],
+      [
+       "final feliz",
+       "happy ending"
+      ]
+     ],
+     "no": [
+      "\"ajude animais reais\" (help real animals) or any donation claim",
+      "sad street-dog imagery (BR row 9)"
+     ],
+     "lines": [
+      "ESCOLHA O LAR PERFEITO PARA CADA FILHOTE. (Choose the perfect home for every pup.)",
+      "UM JOGO ACONCHEGANTE DE ADOÇÃO DE CACHORROS. (A cosy dog adoption game.)"
+     ],
+     "interests": "Pets, Dogs, Charity & causes",
+     "lists": {
+      "tiktok_hashtags": [
+       [
+        "#adotenaocompre",
+        "adopt, don't buy"
+       ],
+       [
+        "#naocompreadote",
+        "don't buy, adopt (suggested, check reach)"
+       ],
+       [
+        "#adote",
+        "adopt (suggested, check reach)"
+       ],
+       [
+        "#adocaoresponsavel",
+        "responsible adoption (suggested, check reach)"
+       ]
+      ],
+      "google_search_terms": [
+       [
+        "adote não compre",
+        "adopt, don't buy"
+       ],
+       [
+        "histórias de adoção de cachorro",
+        "dog adoption stories"
+       ],
+       [
+        "cachorro adotado",
+        "adopted dog"
+       ],
+       [
+        "jogo de adoção de cachorro",
+        "dog adoption game"
+       ]
+      ],
+      "google_apps_urls": [
+       [
+        "url: petlove.com.br",
+        "Petlove, which runs adoption campaigns"
+       ]
+      ]
+     },
+     "draft": [
+      "Todo filhote merece um lar. Aqui, você escolhe a família perfeita para cada um. Um jogo aconchegante, grátis no app Decentraland.",
+      "Every pup deserves a home. Here, you choose the perfect family for each one. A cosy game, free in the Decentraland app."
+     ]
+    }
+   ],
+   "control": {
+    "L": "D",
+    "name": "Broad control",
+    "fit": "Baseline with no targeting help",
+    "tiktok": "No interests. All genders 18-44, Portuguese, Brazil",
+    "google": "No segment, optimized targeting on"
+   },
+   "extra": [
+    {
+     "L": "E",
+     "name": "Women 35-44 (age test)",
+     "fit": "Tests the survey's typical player: a woman around 35 on a phone",
+     "tiktok": "No interests. Women 35-44, Portuguese, Brazil",
+     "google": "No segment. Women 35-44 (Demand Gen only)"
+    }
+   ],
+   "nearby": [
+    [
+     "Pet-shop app users",
+     "Customers of Petz, Cobasi and Petlove: dog owners, already in group A's apps. A wider version of A.",
+     "r",
+     "BR rows 6-8",
+     "A"
+    ],
+    [
+     "Nintendogs fans in Brazil",
+     "The English research's strongest group; Nintendogs is in group B's lists as a first test.",
+     "a",
+     "suggested addition",
+     "B"
+    ],
+    [
+     "Brazilian cosy gamers",
+     "The Cryptid research found no organised Brazilian cosy community, so this was left out. Try it if B works.",
+     "a",
+     "suggested addition",
+     "new"
+    ],
+    [
+     "World Street Animals Day (4 April)",
+     "A timing window when adoption is in the news.",
+     "r",
+     "BR row 15",
+     "C"
+    ]
+   ],
+   "never": [
+    [
+     "Sad street-dog scenes",
+     "Abandonment is real and painful. Our game is all happy endings: show care and good homes.",
+     "BR row 9"
+    ],
+    [
+     "Pretending to help real animals",
+     "Never suggest that playing helps real dogs or that money goes to NGOs. It doesn't.",
+     "game facts"
+    ],
+    [
+     "The Netflix film's images or dog",
+     "Caramelo the film is Netflix's. Target its fans; never borrow its art.",
+     "BR row 4"
+    ],
+    [
+     "Kids' wording",
+     "Every ad group is 18+. Leave out \"para crianças\" (for kids) and similar terms.",
+     "BR row 14"
+    ],
+    [
+     "Earn, reward or prize wording",
+     "Money cues read as the \"games that pay\" scam in Brazil.",
+     "playbook AUD-05"
+    ],
+    [
+     "No age rating",
+     "Brazilian game ads must show the age rating or \"verifique a classificação indicativa\" (check the age rating). The Portuguese video already carries the line.",
+     "Cryptid BR research, row 15"
+    ],
+    [
+     "Unchecked Portuguese",
+     "Every Portuguese line in an ad needs a native speaker's check.",
+     "playbook AUD-04"
+    ],
+    [
+     "Hiding AI use",
+     "45.7% of Brazilian gamers worry about AI in games. If any asset was made with AI, say so plainly if asked.",
+     "BR row 13"
+    ]
+   ],
+   "source": "BR_bat_signals_agent_research_2026-12-22.csv (Claude's web research; \"BR row N\" counts the header as row 1)"
+  },
+  {
+   "id": "en",
+   "name": "English-speaking markets",
+   "short": "EN",
+   "lang": "English",
+   "intro": "",
+   "demo": [
+    [
+     "A (Nintendogs and pet-sim players)",
+     "All genders, 25-34",
+     "Nintendogs came out in 2005, so its first players are now in their mid-20s to mid-30s. A judgement."
+    ],
+    [
+     "B (cosy gamers)",
+     "Women, 18-34",
+     "MarketCast: women split evenly between fast-paced and cosy games; 79% of men prefer fast-paced (EN row 7)."
+    ],
+    [
+     "C (dog TikTok)",
+     "All genders, 18-44",
+     "A judgement: the research has no age or gender data for this group."
+    ],
+    [
+     "D (broad control)",
+     "All genders, 18-44",
+     "The baseline for gender and age."
+    ],
+    [
+     "Google App campaign",
+     "Can't be set",
+     "Google doesn't apply age or gender targeting to App campaigns for installs."
+    ]
+   ],
+   "demo_note": "The platforms' age buckets are 18-24, 25-34 and 35-44. Countries for this campaign are the owner's call.",
+   "groups": [
+    {
+     "L": "A",
+     "name": "Nintendogs and pet-sim players",
+     "key": 3,
+     "src": "Gaming press, r/Nintendogs and Steam",
+     "who": "People who raised Nintendogs as kids and keep asking for a new one, plus players of the games that try to fill the gap: Little Friends, With My Buddy, Animal Shelter.",
+     "fit": "Our loop is the one they miss: bath time, feeding, tricks and an agility run, on a phone, until each pup goes to a good home.",
+     "sig": [
+      [
+       "They want a new Nintendogs, and there isn't one",
+       "Several 2025 articles ask for it; none was announced for Switch 2.",
+       "EN row 2"
+      ],
+      [
+       "The hands-on care is the magic",
+       "Scrubbing a pup clean, feeding it, the agility course.",
+       "EN row 3"
+      ],
+      [
+       "Caring for animals until they find a home works",
+       "Animal Shelter: about 4,100 Steam reviews, 88% positive, plus a mobile version.",
+       "EN row 10"
+      ],
+      [
+       "They already play the stand-ins on phones",
+       "Little Friends (mobile) and With My Buddy (Apple Arcade).",
+       "EN rows 5-6"
+      ]
+     ],
+     "say": [
+      [
+       "pup",
+       ""
+      ],
+      [
+       "tricks",
+       ""
+      ],
+      [
+       "agility",
+       ""
+      ],
+      [
+       "bath time",
+       ""
+      ],
+      [
+       "forever home",
+       ""
+      ],
+      [
+       "pet sim",
+       ""
+      ]
+     ],
+     "no": [
+      "\"recreate the dog you lost\" (EN row 4)",
+      "the word \"Nintendogs\" in ad text: targeting only"
+     ],
+     "lines": [
+      "BATH TIME.",
+      "TEACH TRICKS.",
+      "AGILITY COURSE."
+     ],
+     "interests": "Simulation games, Casual games, Pets",
+     "lists": {
+      "tiktok_hashtags": [
+       [
+        "#nintendogs",
+        ""
+       ],
+       [
+        "#petsim",
+        ""
+       ],
+       [
+        "#virtualpet",
+        ""
+       ],
+       [
+        "#nintendods",
+        ""
+       ],
+       [
+        "#nostalgiagaming",
+        "(suggested, check reach)"
+       ]
+      ],
+      "google_search_terms": [
+       [
+        "nintendogs",
+        ""
+       ],
+       [
+        "games like nintendogs",
+        ""
+       ],
+       [
+        "new nintendogs",
+        ""
+       ],
+       [
+        "nintendogs for phone",
+        ""
+       ],
+       [
+        "dog care game",
+        ""
+       ],
+       [
+        "puppy care game",
+        ""
+       ],
+       [
+        "little friends dogs and cats",
+        ""
+       ],
+       [
+        "animal shelter simulator",
+        ""
+       ],
+       [
+        "pet simulator game",
+        ""
+       ]
+      ],
+      "google_apps_urls": [
+       [
+        "app: Animal Shelter Simulator",
+        "shelter sim, mobile"
+       ],
+       [
+        "app: Little Friends: Dogs & Cats",
+        "Nintendogs-like (check it is listed in each store)"
+       ],
+       [
+        "url: reddit.com/r/Nintendogs",
+        ""
+       ]
+      ]
+     },
+     "draft": [
+      "Bath time, tricks and an agility run, then find every pup its perfect home. Free in the Decentraland app.",
+      ""
+     ]
+    },
+    {
+     "L": "B",
+     "name": "Cosy gamers who love animals",
+     "key": 1,
+     "src": "MarketCast, cosy-game sites and r/CozyGamers",
+     "who": "Players who choose calm, low-stress games, often women, for whom cosy and cute animals go together.",
+     "fit": "No fail states, pastel rooms, and every pup gets a happy ending.",
+     "sig": [
+      [
+       "Women split evenly with cosy games",
+       "MarketCast 2025: women are as likely to pick cosy as fast-paced; most men pick fast.",
+       "EN row 7"
+      ],
+      [
+       "Cosy and animals are one taste",
+       "Cosy sites run lists of games for animal lovers.",
+       "EN row 8"
+      ],
+      [
+       "Soothing is the point",
+       "Players ask for the most soothing games to relax.",
+       "EN row 9"
+      ]
+     ],
+     "say": [
+      [
+       "cozy",
+       ""
+      ],
+      [
+       "wholesome",
+       ""
+      ],
+      [
+       "relaxing",
+       ""
+      ],
+      [
+       "cute",
+       ""
+      ],
+      [
+       "no stress",
+       ""
+      ]
+     ],
+     "no": [
+      "challenge, timers or \"can you beat it\" framing"
+     ],
+     "lines": [
+      "A COSY DOG ADOPTION GAME.",
+      "WALK IN THE PARK."
+     ],
+     "interests": "Simulation games, Casual games, Life simulation",
+     "lists": {
+      "tiktok_hashtags": [
+       [
+        "#cozygames",
+        ""
+       ],
+       [
+        "#cozygaming",
+        ""
+       ],
+       [
+        "#cozygamer",
+        ""
+       ],
+       [
+        "#wholesomegames",
+        ""
+       ],
+       [
+        "#cozymobilegames",
+        ""
+       ],
+       [
+        "#animalcrossing",
+        ""
+       ]
+      ],
+      "google_search_terms": [
+       [
+        "cozy games",
+        ""
+       ],
+       [
+        "cozy games android",
+        ""
+       ],
+       [
+        "cozy games iphone",
+        ""
+       ],
+       [
+        "cozy animal games",
+        ""
+       ],
+       [
+        "cute dog games",
+        ""
+       ],
+       [
+        "relaxing games for phone",
+        ""
+       ],
+       [
+        "wholesome games",
+        ""
+       ],
+       [
+        "games like animal crossing",
+        ""
+       ]
+      ],
+      "google_apps_urls": [
+       [
+        "app: Animal Crossing: Pocket Camp Complete",
+        ""
+       ],
+       [
+        "app: Stardew Valley",
+        ""
+       ],
+       [
+        "url: reddit.com/r/CozyGamers",
+        ""
+       ]
+      ]
+     },
+     "draft": [
+      "A cosy dog adoption game: cook, bath, play, and choose the perfect home for every pup. Free in the Decentraland app.",
+      ""
+     ]
+    },
+    {
+     "L": "C",
+     "name": "Dog lovers on TikTok",
+     "key": 1,
+     "src": "TikTok shelter videos (Axios and press)",
+     "who": "People who watch shelter dogs find homes on TikTok: adoption updates, before-and-after videos, happy reactions.",
+     "fit": "Our game is the happy part of that story: each pup leaves happy, with the family that suits it.",
+     "sig": [
+      [
+       "Adoption videos reach millions",
+       "Seattle Humane's videos reached millions of views through emotion, humour and story.",
+       "EN row 12"
+      ],
+      [
+       "Before and after",
+       "A trend shows dogs before and after they settle into a new home.",
+       "EN row 13"
+      ],
+      [
+       "But much of it is sad",
+       "Lots of viral shelter content is heartbreak; stay on the happy side.",
+       "EN row 14"
+      ]
+     ],
+     "say": [
+      [
+       "forever home",
+       ""
+      ],
+      [
+       "good boy / good girl",
+       ""
+      ],
+      [
+       "gotcha day",
+       ""
+      ],
+      [
+       "pup",
+       ""
+      ]
+     ],
+     "no": [
+      "sad shelter framing (EN row 14)",
+      "anything implying the game helps real shelters"
+     ],
+     "lines": [
+      "CHOOSE THE PERFECT HOME FOR EVERY PUP.",
+      "PLAY FETCH."
+     ],
+     "interests": "Pets, Dogs, Casual games",
+     "lists": {
+      "tiktok_hashtags": [
+       [
+        "#dogsoftiktok",
+        ""
+       ],
+       [
+        "#adoptdontshop",
+        ""
+       ],
+       [
+        "#rescuedog",
+        ""
+       ],
+       [
+        "#shelterdog",
+        ""
+       ],
+       [
+        "#puppiesoftiktok",
+        ""
+       ],
+       [
+        "#muttsoftiktok",
+        ""
+       ]
+      ],
+      "google_search_terms": [
+       [
+        "dog adoption stories",
+        ""
+       ],
+       [
+        "rescue dog videos",
+        ""
+       ],
+       [
+        "cute puppy videos",
+        ""
+       ],
+       [
+        "dog games",
+        ""
+       ],
+       [
+        "games about dogs",
+        ""
+       ],
+       [
+        "dog lover gifts",
+        "(a broad dog-lover signal)"
+       ]
+      ],
+      "google_apps_urls": [
+       [
+        "url: reddit.com/r/rarepuppers",
+        ""
+       ],
+       [
+        "url: reddit.com/r/dogpictures",
+        ""
+       ],
+       [
+        "url: reddit.com/r/dogs",
+        ""
+       ]
+      ]
+     },
+     "draft": [
+      "Every pup gets a happy ending. Care for them, then choose the perfect home for each one. Free in the Decentraland app.",
+      ""
+     ]
+    }
+   ],
+   "control": {
+    "L": "D",
+    "name": "Broad control",
+    "fit": "Shows what the video does with no targeting help",
+    "tiktok": "No interests. Age, OS, language and countries only",
+    "google": "No segment, optimized targeting on"
+   },
+   "nearby": [
+    [
+     "Petz nostalgia",
+     "The Petz series, remembered as one of the biggest pet game franchises.",
+     "r",
+     "EN row 15",
+     "A"
+    ],
+    [
+     "Best Friend Forever players",
+     "Adopt a dog, plus dating: a nearby pet-sim audience.",
+     "r",
+     "EN row 11",
+     "A"
+    ],
+    [
+     "Mobile cosy players",
+     "Cosy players on phones specifically, if B wins.",
+     "a",
+     "suggested addition",
+     "B"
+    ],
+    [
+     "Gotcha-day posters",
+     "Dog owners who celebrate their dog's adoption day.",
+     "a",
+     "suggested addition",
+     "C"
+    ]
+   ],
+   "never": [
+    [
+     "Pet grief as a hook",
+     "Some players want dog games to remember a dog they lost. Never use that.",
+     "EN row 4"
+    ],
+    [
+     "Sad shelter framing",
+     "No pups left behind, no lonely kennels. Every pup in our game gets a happy ending.",
+     "EN row 14"
+    ],
+    [
+     "Pretending to help real shelters",
+     "Never suggest that playing helps real dogs.",
+     "game facts"
+    ],
+    [
+     "Other games' names or art in the ad",
+     "Nintendogs, Little Friends and the rest are for targeting only. Never name or imitate them in ads.",
+     "EN rows 2-6"
+    ],
+    [
+     "Earn, reward or prize wording",
+     "Keep to in-game care and happy pups.",
+     "playbook AUD-05"
+    ]
+   ],
+   "source": "EN_bat_signals_agent_research_2026-12-22.csv (Claude's web research; \"row N\" counts the header as row 1)"
+  }
+ ],
+ "judge": [
+  [
+   "Run at least 7 days before judging.",
+   "In the App campaign, Google says audience signals can take up to 2 weeks to work fully."
+  ],
+  [
+   "Compare each group with D (broad).",
+   "D shows what the video does without help. A, B or C earns more budget only if it beats D on cost per player who finishes the first loop (see the marketing plan)."
+  ],
+  [
+   "Also read the 2-second and 6-second view rates on TikTok.",
+   "A group that watches but doesn't install likes the idea, and the end screen or store step is losing them."
+  ],
+  [
+   "Round two:",
+   "move budget to the winner and add its nearby communities as new ad groups. Then write a hook in that community's words. A new hook means a new script, and the owner signs that off before anything is rendered."
+  ]
+ ],
+ "platform_sources": [
+  [
+   "TikTok ad targeting",
+   "https://ads.tiktok.com/help/article/ad-targeting"
+  ],
+  [
+   "App campaign audience signals",
+   "https://support.google.com/google-ads/answer/15408197"
+  ],
+  [
+   "Custom segments",
+   "https://support.google.com/google-ads/answer/9805516"
+  ],
+  [
+   "Demand Gen audiences",
+   "https://support.google.com/google-ads/answer/15594567"
+  ]
+ ],
+ "checks_marketing": [
+  "Make one tracked install link per ad group and market, and test ad, store, app, game on a real iPhone and Android phone.",
+  "Check the estimated audience size of every ad group in each tool. If one is tiny, widen it with that group's nearby communities.",
+  "Check every hashtag marked \"suggested, check reach\" in TikTok before using it.",
+  "Choose the countries for the English campaign and the daily budget per ad group, the same for every group in a market.",
+  "Set every ad group to 18+.",
+  "Brazil: the Portuguese video carries the age-rating line (\"Verifique a classificação indicativa\"); have someone read CONAR's code."
+ ],
+ "checks_game": [
+  "Record when a new player finishes the first loop, so results can be tied to each ad.",
+  "Official App Store and Google Play badges for the end screens.",
+  "Google versions of the videos (16:9, 1:1) cut and uploaded to YouTube (unlisted).",
+  "Suggestion: a vira-lata caramelo among the pups you rehome, so Brazil's group A sees exactly what the ad promises."
+ ]
+}

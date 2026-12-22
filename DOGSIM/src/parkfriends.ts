@@ -4,6 +4,7 @@ import { isServer, registerMessages } from '@dcl/sdk/network'
 import { getPlayer } from '@dcl/sdk/players'
 import { buildDog, DogModel, hideWhileDressing, playPupClip, setPupBreed, showAvatar } from './characters'
 import { AVATAR_SCALE } from './config'
+import { tapGrow } from './phone'
 import { t } from './lang'
 import { carerPose, isInPark, parkPups, parkTapHandlers, startPlaydate } from './game'
 import { LOOKS } from './ownerLooks'
@@ -294,7 +295,7 @@ function rayHit(cam: { x: number; y: number; z: number }, dir: { x: number; y: n
 function parkTap(cam: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }): boolean {
   // Caramelo
   const ch = shownHeight(caramelo.pup)
-  if (rayHit(cam, dir, c.x, PARK_Y + ch * 0.5, c.z, Math.max(0.2, ch * 0.7)) > 0) {
+  if (rayHit(cam, dir, c.x, PARK_Y + ch * 0.5, c.z, Math.max(0.2, ch * 0.7) * tapGrow('pup')) > 0) {
     if (c.play > 0) return true
     const mine = parkPups()
     if (!mine.length) {
@@ -311,7 +312,7 @@ function parkTap(cam: { x: number; y: number; z: number }, dir: { x: number; y: 
   // another player (tap the person): ask them for a play-date with one of their pups
   for (const [addr, peer] of peers) {
     const pp = peer.pose.pups[0]
-    if (!pp || rayHit(cam, dir, peer.x, PARK_Y + 0.34, peer.z, 0.24) <= 0) continue
+    if (!pp || rayHit(cam, dir, peer.x, PARK_Y + 0.34, peer.z, 0.24 * tapGrow('thing')) <= 0) continue
     const mine = parkPups()
     if (!mine.length) {
       sayCaramelo(t(`Bring a pup up to play with ${pp.n}!`, `Traga um filhote para brincar com ${pp.n}!`))
@@ -327,7 +328,7 @@ function parkTap(cam: { x: number; y: number; z: number }, dir: { x: number; y: 
       const pp = peer.pose.pups[i]
       if (!pp) continue
       const h = shownHeight(peer.pups[i].pup)
-      if (rayHit(cam, dir, pp.x, PARK_Y + h * 0.5, pp.z, Math.max(0.2, h * 0.7)) <= 0) continue
+      if (rayHit(cam, dir, pp.x, PARK_Y + h * 0.5, pp.z, Math.max(0.2, h * 0.7) * tapGrow('pup')) <= 0) continue
       const mine = parkPups()
       if (!mine.length) {
         sayCaramelo(t(`Bring a pup up to play with ${pp.n}!`, `Traga um filhote para brincar com ${pp.n}!`))

@@ -6,6 +6,7 @@ import { getParkRoot, PARK_Y } from './park'
 import { PARK_SPACE, ROOMS } from './room'
 import { sfx, Sfx } from './sfx'
 import { rayHit } from './stations'
+import { tapGrow } from './phone'
 import { t } from './lang'
 
 // Things to tap around the centre and the park, just for fun: the bath duck quacks, the toy basket
@@ -122,7 +123,7 @@ export function touchUnderRay(ray: { cam: P3; dir: P3 }, space: number): { tc: T
   let best: { tc: Touchable; along: number } | null = null
   for (const tc of TOUCHABLES) {
     if (tc.space !== space || hidden(tc)) continue
-    const a = rayHit(ray, tc.at.x, tc.at.y, tc.at.z, tc.r)
+    const a = rayHit(ray, tc.at.x, tc.at.y, tc.at.z, tc.r * tapGrow('thing'))
     if (a <= 0) continue
     if (!best || (tc.small && !best.tc.small) || (!!tc.small === !!best.tc.small && a < best.along)) best = { tc, along: a }
   }

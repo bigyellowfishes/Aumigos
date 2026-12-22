@@ -15,7 +15,7 @@ import {
   VisibilityComponent
 } from '@dcl/sdk/ecs'
 import { Quaternion } from '@dcl/sdk/math'
-import { onPhone as isMobile, onPhone } from './phone'
+import { onPhone as isMobile, onPhone, tapGrow } from './phone'
 import {
   flyToPark,
   flyToRoom,
@@ -1294,6 +1294,11 @@ export function devTapPoint(x: number, y: number, z: number) {
   devTapFrom = null
 }
 
+/** How close a tap has to come to the pup's middle to count as on it (bigger on a phone). */
+function pupTapR() {
+  return Math.max(0.2, dogTop() * 0.7) * tapGrow('pup')
+}
+
 function handleClick() {
   const worldDir = devTapDir ? { x: 0, y: -1, z: 0 } : PrimaryPointerInfo.getOrNull(engine.RootEntity)?.worldRayDirection
   if (!worldDir || isTurning()) return
@@ -1332,10 +1337,12 @@ function handleClick() {
   }
   // Otherwise, which pup did the click land on? (The nearest one along the ray.)
   if (!washing) {
+    // (on a phone the circles round the pups are much bigger and can overlap: the pup whose
+    // middle is nearest the finger, for its size, wins)
     let best: Slot | null = null
-    let bestAlong = Infinity
+    let bestScore = Infinity
     for (const sl of slots) {
-      const hit = withPup(sl, () => {
+      const score = withPup(sl, () => {
         if (!dogVisible()) return -1
         const hx = dogPos.x - cam.x
         const hy = dogY + dogTop() * 0.5 - cam.y
@@ -1344,12 +1351,12 @@ function handleClick() {
         const a = (hx * dir.x + hy * dir.y + hz * dir.z) / l
         if (a <= 0) return -1
         const d2 = hx * hx + hy * hy + hz * hz - a * a
-        const r = Math.max(0.2, dogTop() * 0.7)
-        return d2 < r * r ? a : -1
+        const r = pupTapR()
+        return d2 < r * r ? d2 / (r * r) : -1
       })
-      if (hit > 0 && hit < bestAlong) {
+      if (score >= 0 && score < bestScore) {
         best = sl
-        bestAlong = hit
+        bestScore = score
       }
     }
     if (best) focusPup(best)
@@ -1365,7 +1372,7 @@ function handleClick() {
     const px = cx - (dir.x / len) * along
     const py = cy - (dir.y / len) * along
     const pz = cz - (dir.z / len) * along
-    const r = Math.max(0.2, dogTop() * 0.7)
+    const r = pupTapR()
     const onPup = dogVisible() && px * px + py * py + pz * pz < r * r
     if (dogState === 'wash') {
       const want = washPhase === 'scrub' ? 'mud' : washPhase === 'rinse' ? 'foam' : null

@@ -8,6 +8,7 @@ import { CARER_AT_BOWL, CARER_AT_HOB, KITCHEN } from './kitchen'
 import { LESSON_SPOT, TEACHER_SPOT } from './school'
 import { COURSE_START } from './agility'
 import { NAP_BEDS, NAP_TOP } from './mainroom'
+import { tapGrow } from './phone'
 
 // The things in each room that pups need: the kitchen, the water bowl, the beds and the toy basket
 // in the Main Room, the bath, the Puppy School mat and the Agility Course. A pup that needs one shows
@@ -164,12 +165,26 @@ export function rayHit(ray: Ray, x: number, y: number, z: number, r: number) {
   return hx * hx + hy * hy + hz * hz - a * a < r * r ? a : -1
 }
 
+/** How far a point is to the side of the ray (squared), for picking the nearest of several hits. */
+export function rayMiss(ray: Ray, x: number, y: number, z: number) {
+  const { cam, dir } = ray
+  const hx = x - cam.x
+  const hy = y - cam.y
+  const hz = z - cam.z
+  const l = Math.hypot(dir.x, dir.y, dir.z) || 1
+  const a = (hx * dir.x + hy * dir.y + hz * dir.z) / l
+  return hx * hx + hy * hy + hz * hz - a * a
+}
+
 /**
  * A tap on a face over a thing in this room: which thing and which face (index into the faces
  * given), and how far along the ray. Faces turn to face you, so a sphere round each is close enough.
  */
 export function faceUnderRay(ray: Ray, room: number): { kind: StationKind; k: number; along: number } | null {
-  let best: { kind: StationKind; k: number; along: number } | null = null
+  // (on a phone the circles round the faces are much bigger and overlap their neighbours: the
+  // face whose middle is nearest the finger wins)
+  const rr = FACE_W * 0.62 * tapGrow('icon')
+  let best: { kind: StationKind; k: number; along: number; miss: number } | null = null
   for (const r of rows) {
     if (r.st.room !== room) continue
     const n = r.want.length
@@ -183,19 +198,24 @@ export function faceUnderRay(ray: Ray, room: number): { kind: StationKind; k: nu
     const sz = -fx / fl
     for (let k = 0; k < n; k++) {
       const off = faceX(k, n)
-      const a = rayHit(ray, r.st.face.x + sx * off, r.st.face.y, r.st.face.z + sz * off, FACE_W * 0.62)
-      if (a > 0 && (!best || a < best.along)) best = { kind: r.st.kind, k, along: a }
+      const px = r.st.face.x + sx * off
+      const pz = r.st.face.z + sz * off
+      const a = rayHit(ray, px, r.st.face.y, pz, rr)
+      if (a <= 0) continue
+      const miss = rayMiss(ray, px, r.st.face.y, pz)
+      if (!best || miss < best.miss - 1e-4 || (Math.abs(miss - best.miss) <= 1e-4 && a < best.along)) best = { kind: r.st.kind, k, along: a, miss }
     }
   }
-  return best
+  return best ? { kind: best.kind, k: best.k, along: best.along } : null
 }
 
 /** A tap on one of the things themselves (in this room). */
 export function stationUnderRay(ray: Ray, room: number): { st: Station; along: number } | null {
   let best: { st: Station; along: number } | null = null
+  const g = tapGrow('thing')
   for (const st of STATIONS) {
     if (st.room !== room) continue
-    const a = rayHit(ray, st.item.x, st.item.y, st.item.z, st.r)
+    const a = rayHit(ray, st.item.x, st.item.y, st.item.z, st.r * g)
     if (a > 0 && (!best || a < best.along)) best = { st, along: a }
   }
   return best
@@ -296,11 +316,14 @@ export function needIconIds() {
 
 /** A tap on a bubble over a pup's head in this room: whose, and what it wants. */
 export function needIconUnderRay(ray: Ray, space: number): { id: number; kind: 'Pet' | 'Sit' } | null {
-  let best: { id: number; kind: 'Pet' | 'Sit'; along: number } | null = null
+  let best: { id: number; kind: 'Pet' | 'Sit'; miss: number } | null = null
+  const r = ICON_W * 0.7 * tapGrow('icon')
   for (const [id, ic] of icons) {
     if (!ic.shown || !ic.kind || ic.space !== space) continue
-    const a = rayHit(ray, ic.x, ic.y, ic.z, ICON_W * 0.7)
-    if (a > 0 && (!best || a < best.along)) best = { id, kind: ic.kind, along: a }
+    const a = rayHit(ray, ic.x, ic.y, ic.z, r)
+    if (a <= 0) continue
+    const miss = rayMiss(ray, ic.x, ic.y, ic.z)
+    if (!best || miss < best.miss) best = { id, kind: ic.kind, miss }
   }
   return best ? { id: best.id, kind: best.kind } : null
 }

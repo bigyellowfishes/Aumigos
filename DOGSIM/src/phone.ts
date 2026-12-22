@@ -23,6 +23,17 @@ export function onPhone() {
   return isMobile() || /mobile|android|ios|iphone|ipad/.test(raw)
 }
 
+/**
+ * How much bigger things are to tap on a phone than with a mouse: a fingertip covers far more of a
+ * small diorama than a pointer does, and the pup faces and bubbles kept being missed first time.
+ * 'icon' for the faces and bubbles over things, 'pup' for the pups themselves, 'thing' for people
+ * and the things round the rooms.
+ */
+export function tapGrow(kind: 'icon' | 'pup' | 'thing'): number {
+  if (!onPhone()) return 1
+  return kind === 'icon' ? 2 : kind === 'pup' ? 1.7 : 1.5
+}
+
 /** On phones, how much of the self-lit glow to keep (see setGlowScale). */
 export const PHONE_GLOW = 0.55
 

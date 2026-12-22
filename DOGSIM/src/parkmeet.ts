@@ -1,5 +1,6 @@
 import { AvatarShape, Billboard, BillboardMode, engine, Entity, TextShape, Transform } from '@dcl/sdk/ecs'
 import { Color3, Color4, Vector3 } from '@dcl/sdk/math'
+import { tapGrow } from './phone'
 import { buildDog, buildVet, DogModel, hideWhileDressing, playPupClip, showAvatar, VetModel } from './characters'
 import { AVATAR_SCALE } from './config'
 import { t } from './lang'
@@ -622,8 +623,8 @@ function walkerTap(cam: Ray['cam'], dir: Ray['dir']): boolean {
   const ray = { cam, dir }
   for (let i = 0; i < walkers.length; i++) {
     const w = walkers[i]
-    const onPerson = rayHit(ray, w.x, PARK_Y + 0.34, w.z, 0.24) > 0
-    const onDog = rayHit(ray, w.dx, PARK_Y + shownHeight(w.pup) * 0.5, w.dz, Math.max(0.18, shownHeight(w.pup) * 0.6)) > 0
+    const onPerson = rayHit(ray, w.x, PARK_Y + 0.34, w.z, 0.24 * tapGrow('thing')) > 0
+    const onDog = rayHit(ray, w.dx, PARK_Y + shownHeight(w.pup) * 0.5, w.dz, Math.max(0.18, shownHeight(w.pup) * 0.6) * tapGrow('pup')) > 0
     if (!onPerson && !onDog) continue
     if (fetch) return true
     if (w.play > 0) {

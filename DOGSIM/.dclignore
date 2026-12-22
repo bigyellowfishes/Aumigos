@@ -34,3 +34,6 @@ assets/textures/window.png
 # Editor and agent files, never part of the deployed scene
 cursor.config
 cursorignore
+
+# Ads and promo files never deploy with the scene (the marketing folder lives at the repo root)
+marketing
