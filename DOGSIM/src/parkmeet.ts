@@ -412,6 +412,14 @@ function grump(f: Fetch, who: number) {
   }
 }
 
+/** The phone buttons: throw it off to the left (your pup's side) or to the right (theirs). */
+export function throwSide(side: -1 | 1) {
+  const f = fetch
+  if (!f) return
+  const lat = side * 0.75
+  throwAt(f.c.x + f.ax * 1.7 + f.rx * lat, f.c.z + f.az * 1.7 + f.rz * lat)
+}
+
 /** The buttons: Stop (or OK once it's over). */
 export function introAction(what: 'stop') {
   const f = fetch

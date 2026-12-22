@@ -1188,6 +1188,17 @@ export function markUiPress() {
 }
 
 /**
+ * How far a press can move and still be a tap. On a phone it's a share of the screen, not a fixed
+ * count: phone screens have so many pixels that a finger's natural wobble on a tap ran past a fixed
+ * 18 and spun the room instead (trying to tap a pup for a cuddle sent the room round and round).
+ */
+function clickMax(): number {
+  if (!isMobile()) return CLICK_MAX_PIXELS
+  const c = UiCanvasInformation.getOrNull(engine.RootEntity)
+  return Math.max(CLICK_MAX_PIXELS_TOUCH, (c?.width ?? 0) * 0.035)
+}
+
+/**
  * Mouse: drag sideways to orbit the room; a press that barely moves is a click (walk or pet).
  * Keys: A/D or E/F orbit, W/S zoom. The on-screen buttons do both too.
  */
@@ -1224,7 +1235,7 @@ function inputSystemUpdate(dt: number) {
       if (wheelHeld) {
         // sliding on the zoom wheel: up is closer, down is further out, smoothly as you slide
         zoomBy(delta.y / (isMobile() ? ZOOM_DRAG_PIXELS * 0.6 : ZOOM_DRAG_PIXELS * 0.8))
-      } else if (dragPixels > (isMobile() ? CLICK_MAX_PIXELS_TOUCH : CLICK_MAX_PIXELS) && !uiPressed) {
+      } else if (dragPixels > clickMax() && !uiPressed) {
         // Sideways spins the room. With a mouse, up/down also zooms (drag up = closer), the
         // nearest thing to a scroll wheel, which Decentraland doesn't pass to scenes. On a
         // phone one finger only spins (a wobbly thumb kept zooming by accident): the zoom
@@ -1244,10 +1255,11 @@ function inputSystemUpdate(dt: number) {
   if (down && spun && !(PrimaryPointerInfo.getOrNull(engine.RootEntity)?.screenDelta?.x)) spinSpeed *= Math.exp(-dt * 12)
   if (!down && wasDown) {
     // a swipe that's still moving when you let go keeps spinning a little (phones)
-    if (spun && isMobile()) flingView(spinSpeed)
+    // (only a real swipe: a short nudge that only just became a spin doesn't carry on)
+    if (spun && isMobile() && dragPixels > clickMax() * 3) flingView(spinSpeed)
     spun = false
     spinSpeed = 0
-    if (dragPixels <= (isMobile() ? CLICK_MAX_PIXELS_TOUCH : CLICK_MAX_PIXELS) && !uiPressed) handleClick()
+    if (dragPixels <= clickMax() && !uiPressed) handleClick()
     uiPressed = false
     wheelHeld = false
   }

@@ -188,6 +188,13 @@ export function playBark(dog: DogModel) {
  * stuck never treads the air; it strides again the moment it moves.
  */
 export function playPupClip(dog: DogModel, clip: string, speed = 1) {
+  // A pup that's mid-stride and only paused for a frame or two (catching up with its walker in
+  // little steps) keeps striding: swapping to another clip and back restarts both every few frames,
+  // which reads as the pup flickering. It changes over once it has really stopped (stillPupSystem).
+  if (!isStride(clip) && isStride(dog.clip) && (dog.still ?? 0) <= STILL_SECS) {
+    dog.want = dog.clip
+    return
+  }
   dog.want = clip
   dog.wantSpeed = speed
   if (isStride(clip) && (dog.still ?? 0) > STILL_SECS) applyClip(dog, 'idle', 1)

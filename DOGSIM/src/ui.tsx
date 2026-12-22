@@ -3,7 +3,7 @@ import { isFreecam, startFreecam, stopFreecam } from './freecam'
 import { adminNote, amIAdmin, sendClearBoard, sendServerReset } from './admin'
 import { toggleAvatarTest } from './avatartest'
 import { adminCoins, adminStar, bioAction, closeBio, focusedPupIndex, goHome, goToPark, inTutorial, isInPark, mapInfo, pupProfile, restartCentre } from './game'
-import { answerMeet, introAction, meetHud } from './parkmeet'
+import { answerMeet, introAction, meetHud, throwSide } from './parkmeet'
 import { pupStory } from './stories'
 import { getLang, setLang, t } from './lang'
 import { answerPlaydate, parkHud } from './parkfriends'
@@ -910,7 +910,8 @@ const IntroPanel = () => {
     </UiEntity>
   )
   const over = it.phase !== 'play'
-  const hint = it.phase === 'friends' ? t('Best friends!', 'Melhores amigos!') : it.phase === 'fight' ? t('They squabbled!', 'Eles brigaram!') : it.note || (it.firstThrow ? t('Tap the grass to throw', 'Toque na grama para lançar') : t('Take turns!', 'Revezem!'))
+  const firstHint = L.m ? t('Pick a side to throw', 'Escolha um lado para lançar') : t('Tap the grass to throw', 'Toque na grama para lançar')
+  const hint = it.phase === 'friends' ? t('Best friends!', 'Melhores amigos!') : it.phase === 'fight' ? t('They squabbled!', 'Eles brigaram!') : it.note || (it.firstThrow ? firstHint : t('Take turns!', 'Revezem!'))
   const grumps = it.maxGrumps > 9 ? 0 : it.maxGrumps
   return (
     <Panel tf={{ positionType: 'absolute', position: { left: '50%', top: f(L.m ? 12 : 27) }, margin: { left: -W / 2 }, width: W, borderRadius: f(L.m ? 30 : 48), padding: { left: f(24), right: f(24), top: f(20), bottom: f(20) }, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -944,6 +945,27 @@ const IntroPanel = () => {
       </UiEntity>
       {side({ key: 't', breed: it.theirs.breed, name: it.theirs.name, on: !over && it.ready && it.turn !== 0, mine: false })}
     </Panel>
+  )
+}
+
+/**
+ * Phones: two big buttons along the bottom to throw the ball off to the left (towards your pup) or
+ * the right (towards theirs), since tapping the grass through your own eyes is hit and miss there.
+ * They grey out while the ball's away.
+ */
+const ThrowButtons = () => {
+  const it = meetHud.intro
+  if (!it || !L.m || it.phase !== 'play') return null
+  const h = f(64)
+  const w = Math.min(f(300), (L.aw - f(80)) / 2)
+  const btn = (key: string, side: -1 | 1, label: string) => (
+    <Btn key={key} label={label} tone={side < 0 ? 'pink' : 'mint'} h={h} w={w} fs={f(21)} off={!it.ready} onPress={() => throwSide(side)} />
+  )
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { left: 0, bottom: f(18) }, width: '100%', flexDirection: 'row', justifyContent: 'space-between', padding: { left: f(24), right: f(24) } }}>
+      {btn('l', -1, t('Throw left', 'Lançar à esquerda'))}
+      {btn('r', 1, t('Throw right', 'Lançar à direita'))}
+    </UiEntity>
   )
 }
 
@@ -1935,6 +1957,7 @@ export const uiMenu = () => {
       {mini ? null : <PlayAsk />}
       {mini ? null : <MeetAsk />}
       {mini ? null : <IntroPanel />}
+      {mini ? null : <ThrowButtons />}
       {hud.dex ? <DexBook /> : null}
       {hud.board && !hud.dex ? <BoardPanel /> : null}
       {!mini && !hud.match && !hud.dex && !hud.board ? <ProfilePanel /> : null}
