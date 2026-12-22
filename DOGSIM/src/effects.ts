@@ -139,8 +139,12 @@ export function spawnHeart(x: number, y: number, z: number) {
   h.size = 0.07 + Math.random() * 0.05
 }
 
+/** Admin, for filming ads: no "+n" coins popping up in the world (they read as money in an ad). */
+export const filming = { hideCoins: false }
+
 /** Coins earned: a small green "+n" that pops up at (x, y, z) in this room and floats away. */
 export function spawnCoins(n: number, space: Entity, x: number, y: number, z: number) {
+  if (filming.hideCoins) return
   // a free one, or the one that has been up the longest
   const c = coinPops.find((c) => c.t < 0) ?? coinPops.reduce((a, b) => (b.t > a.t ? b : a))
   setParent(c.e, space)

@@ -1,4 +1,6 @@
 import { askBoard, board, boardDay, BoardRow, isMe, myHomesToday } from './leaderboard'
+import { filming } from './effects'
+import { filmingPup } from './pups'
 import { isFreecam, startFreecam, stopFreecam } from './freecam'
 import { adminNote, amIAdmin, sendClearBoard, sendServerReset } from './admin'
 import { toggleAvatarTest } from './avatartest'
@@ -1296,7 +1298,7 @@ const AdminPanel = () => {
   const btn = (key: string, label: string, bg: string, go: () => void, ink = Color4.White()) => (
     <UiEntity
       key={key}
-      uiTransform={{ width: '100%', height: f(44), margin: { top: f(6) }, borderRadius: f(22), justifyContent: 'center', alignItems: 'center' }}
+      uiTransform={{ width: '100%', height: f(L.m ? 34 : 44), margin: { top: f(L.m ? 4 : 6) }, borderRadius: f(L.m ? 17 : 22), justifyContent: 'center', alignItems: 'center' }}
       uiBackground={{ color: Color4.fromHexString(bg) }}
       onMouseDown={() => {
         markUiPress()
@@ -1346,6 +1348,19 @@ const AdminPanel = () => {
         uiHidden = true
         adminOpen = false
       })}
+      {/* for filming ads: no "+n" coins in the world, and a caramelo as the next pup in */}
+      <UiEntity uiTransform={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between' }}>
+        <UiEntity uiTransform={{ width: '48%' }}>
+          {btn('nocoins', filming.hideCoins ? 'Coins: hidden' : 'Coins: shown', '#3F7FBF', () => {
+            filming.hideCoins = !filming.hideCoins
+          })}
+        </UiEntity>
+        <UiEntity uiTransform={{ width: '48%' }}>
+          {btn('nextcaramelo', filmingPup.next ? 'Next: Caramelo (on)' : 'Next: Caramelo', '#3F7FBF', () => {
+            filmingPup.next = filmingPup.next ? '' : 'caramelo'
+          })}
+        </UiEntity>
+      </UiEntity>
       {btn('freecam', 'Freecam (fly the camera)', '#3F7FBF', () => {
         startFreecam()
         freecamHelp = true

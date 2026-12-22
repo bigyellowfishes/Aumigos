@@ -8,11 +8,9 @@ Finished ads, stills, thumbnails, brand files, ad copy and targeting for Aumigos
 
 ## Targeting guide
 
-**[Suggested Aumigos ad targeting](https://claude.ai/artifact/D4LP6UcS5pAnkWsp7xStQ1)**: who to target in Brazil and English-speaking markets, age and gender per ad group, paste-ready hashtags and search terms, words to use and avoid, and how to judge the test. Suggested, waiting for sign-off.
+**[Suggested Aumigos ad targeting](https://claude.ai/artifact/D4LP6UcS5pAnkWsp7xStQ1)** (private page, shared with the ad team directly): who to target in Brazil and English-speaking markets, settings per ad group, paste-ready lists with CSV downloads, words to use and avoid, and how to judge the test. Suggested, waiting for sign-off.
 
-- All lists in one file: [`bat-signals/targeting-lists/all_targeting_lists.csv`](bat-signals/targeting-lists/all_targeting_lists.csv)
-- Upload-ready lists: [`bat-signals/targeting-lists/`](bat-signals/targeting-lists/)
-- The research behind it: [`bat-signals/`](bat-signals/)
+The research and lists behind it live in `marketing/bat-signals/`, which git ignores so they stay off GitHub while this repo is public.
 
 ## Video ads
 
@@ -53,12 +51,22 @@ Every size in English and Portuguese, in `stills/`, named `aumigos_still_<lang>_
 - `brand/`: the logo (transparent, on cream, on white), colours, font and key lines. See `brand/README.md`.
 - `copy/ad-copy.md`: draft ad text for TikTok, Meta, Reddit, YouTube and Google App campaigns, in both languages, with character counts against each limit. **Drafts, not approved.**
 
-## Still blocking paid runs
+## Still to do before paid runs
 
-- **Targeting:** suggested guide done; the owner signs off the groups, ages and countries, and each ad group's audience size is checked in the tools.
-- **Other shapes:** Reddit has no 9:16, so it needs a 4:5 cut (mobile) and a 16:9 or 1:1 cut (desktop). YouTube in-stream and Google App campaigns need 16:9 or 1:1. These need the source footage and edit, not a resize of the 9:16.
-- **Shorter cuts:** a 15 s and a 6 s version, once the 27 s is approved.
-- **Sign-off:** the owner approves the ad copy, and a native speaker checks every Portuguese line (video captions, stills, copy).
-- **Music licence:** the track's source and licence are recorded before money is spent.
-- **AI label:** if any model in shot was made with an AI tool, decide whether TikTok's AI-content label applies, and record the decision here.
-- **Launch checks:** a tracked link per ad, tested from the ad to the world on a real Android phone and a PC as a brand-new player.
+**Videos** (Portuguese and English)
+- [ ] The re-cut built on the caramelo and the foster fail, in 9:16, script signed off before rendering
+- [ ] 4:5, 1:1 and 16:9 cuts, each re-framed rather than resized
+- [ ] A 15 s cut of every shape
+
+**Stills**
+- [ ] Clean gameplay stills with no words, so one set serves both languages, named `aumigos_<story>_still_<shape>.jpg`
+- [ ] Reddit's 4:3 still at 1440×1080 and a 400×300 thumbnail
+- [x] A 1200×1200 square logo for Google (`brand/aumigos_logo_1x1_1200x1200.png`)
+
+**Game and launch**
+- [ ] Coins: decide whether ads show them. For filming, the Admin panel can now hide them
+- [ ] A game event when a player finishes their first loop
+- [ ] A tracked link per ad, tested from the ad into the world on a real Android phone and a PC, as a new player
+- [ ] A native speaker checks every Portuguese line; the owner approves the ad copy
+- [ ] Music source and licence written down; AI-label decision recorded
+- [ ] Delete the old copy of this folder inside `DOGSIM/`

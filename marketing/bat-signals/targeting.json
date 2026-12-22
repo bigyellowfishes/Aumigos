@@ -3,7 +3,7 @@
  "game": "Aumigos",
  "logo": "logo.png",
  "moth": "icon.png",
- "lists_web": "https://github.com/bigyellowfishes/DOGSIM/blob/main/marketing/bat-signals/targeting-lists/",
+ "lists_web": "targeting-lists/",
  "lists_local": "../targeting-lists/",
  "headline": "Suggested targeting for the first ad test",
  "lead": "A suggestion from the game team for the marketing department. Show the same video to three communities and to one broad control group: the community that brings players into the game for the least money wins round two. We suggest running Brazil and English-speaking markets as separate campaigns. Adapt anything that doesn't fit your tools or budget.",
@@ -60,8 +60,7 @@
      "key": 3,
      "src": "Netflix and the press, Petlove (BR research)",
      "who": "Brazilians who love the vira-lata caramelo, the caramel-coloured mutt that has become a national meme and symbol. Many watched Caramelo, Netflix's most-watched Brazilian film ever, in late 2025.",
-     "fit": "Caramelo, a vira-lata caramelo, lives in our park and plays with your pups. The pups have names Brazilians really give their dogs: Mel, Luna, Amora.",
-     "warn": "The pups you rehome in the game are pedigree breeds; Caramelo is the park dog, not one you rehome. Show him as he is. Never use images of the Netflix film or its dog.",
+     "fit": "A Vira-lata Caramelo is one of the breeds you look after and rehome, and Caramelo, another one, lives in the park. The pups have names Brazilians really give their dogs: Mel, Luna, Amora.",
      "sig": [
       [
        "The caramelo is Brazil's unofficial symbol",
@@ -194,7 +193,8 @@
      "draft": [
       "Cuide de filhotes, passeie com o Caramelo no parque e escolha o lar perfeito para cada um. Grátis no app Decentraland.",
       "Look after pups, walk with Caramelo in the park and choose the perfect home for each one. Free in the Decentraland app."
-     ]
+     ],
+     "warn": "Never use images of the Netflix film or its dog. Show the game's own caramelos."
     },
     {
      "L": "B",
@@ -1065,6 +1065,6 @@
   "Record when a new player finishes the first loop, so results can be tied to each ad.",
   "Official App Store and Google Play badges for the end screens.",
   "Google versions of the videos (16:9, 1:1) cut and uploaded to YouTube (unlisted).",
-  "Suggestion: a vira-lata caramelo among the pups you rehome, so Brazil's group A sees exactly what the ad promises."
+  "Suggestion: more mixed breeds alongside the pedigrees, so the Doggidex looks like Brazil's real dogs (mixed breeds top the PetCenso, BR row 7)."
  ]
 }

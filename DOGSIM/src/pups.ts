@@ -69,7 +69,15 @@ export function barkPitch(p: Pup): number {
 
 let lastPup = -1
 /** A random breed, never the same one twice in a row. */
+/** Admin, for filming: the breed the next pup to arrive will be (then back to random). */
+export const filmingPup = { next: '' }
+
 export function randomPup(): Pup {
+  if (filmingPup.next) {
+    const want = PUPS.find((p) => p.id === filmingPup.next)
+    filmingPup.next = ''
+    if (want) return want
+  }
   let i = Math.floor(Math.random() * PUPS.length)
   if (i === lastPup) i = (i + 1 + Math.floor(Math.random() * (PUPS.length - 1))) % PUPS.length
   lastPup = i
