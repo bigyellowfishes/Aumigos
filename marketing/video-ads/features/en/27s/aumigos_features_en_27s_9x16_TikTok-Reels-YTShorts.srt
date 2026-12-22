@@ -1,0 +1,42 @@
+1
+00:00:00,250 --> 00:00:02,000
+Aumigos
+
+2
+00:00:02,250 --> 00:00:04,000
+Bath time
+
+3
+00:00:04,250 --> 00:00:06,000
+Teach tricks
+
+4
+00:00:06,250 --> 00:00:08,000
+Agility course
+
+5
+00:00:08,250 --> 00:00:10,000
+Nap time
+
+6
+00:00:10,250 --> 00:00:12,250
+Walk in the park
+
+7
+00:00:12,250 --> 00:00:14,250
+Play fetch
+
+8
+00:00:16,250 --> 00:00:18,750
+Find the perfect home
+
+9
+00:00:20,250 --> 00:00:22,250
+Choose the perfect home for every pup
+A cosy dog adoption game
+
+10
+00:00:23,750 --> 00:00:27,300
+Aumigos
+Play now in Decentraland
+
