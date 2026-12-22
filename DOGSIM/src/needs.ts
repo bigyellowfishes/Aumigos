@@ -74,7 +74,9 @@ export function pickTraits(arrivals: number): Trait[] {
 /** Dog names popular in Brazil (kept free of accents so in-world text always renders). */
 const NAMES = [
   'Mel', 'Thor', 'Luna', 'Pipoca', 'Nina', 'Bidu', 'Fred', 'Lola', 'Bolinha', 'Pingo', 'Amora', 'Belinha',
-  'Toby', 'Max', 'Chico', 'Jade', 'Kiara', 'Zeus', 'Theo', 'Maya', 'Biscoito', 'Sol', 'Lua', 'Bento'
+  'Toby', 'Max', 'Chico', 'Jade', 'Kiara', 'Zeus', 'Theo', 'Maya', 'Biscoito', 'Sol', 'Lua', 'Bento',
+  // Brazilians love naming dogs after sweets
+  'Bombom'
 ]
 let lastName = ''
 export function pickName(): string {

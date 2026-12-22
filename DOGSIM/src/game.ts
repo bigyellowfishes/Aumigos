@@ -1622,6 +1622,12 @@ function setTutorial(step: number) {
 function tutorialPup() {
   // (only the first pup: later arrivals, while the last tip shows, are ordinary pups)
   if (!inTutorial() || tutStep() !== TUT_START) return
+  // always a vira-lata caramelo: Brazil's own dog, and the first pup every new player meets
+  const caramelo = PUPS.find((p) => p.id === 'caramelo')
+  if (caramelo && dog.pup.id !== caramelo.id) {
+    setPupBreed(dog, caramelo)
+    hud.breed = dog.pup.name
+  }
   const byId = (id: string) => TRAITS.find((t) => t.id === id)!
   // muddy, sporty and restless (a perfect match for the Farmer); its needs come one at a time,
   // round the whole centre (see TUT_STEPS)

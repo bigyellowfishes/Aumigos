@@ -99,7 +99,7 @@ const FACTS: Record<string, Bi> = {
   basset: bi("A Basset Hound's long ears sweep smells up towards its nose.", 'As orelhas compridas do Basset Hound varrem os cheiros do chão até o focinho.'),
   samoyed: bi('Samoyeds have a famous "Sammy smile": their mouths curl up at the corners.', 'Os Samoiedas têm o famoso "sorriso Sammy": os cantos da boca se curvam para cima.'),
   schnauzer: bi('Schnauzer comes from the German word for snout, after their bushy moustaches.', 'Schnauzer vem da palavra alemã para focinho, por causa do bigodão.'),
-  caramelo: bi("Caramelos are Brazil's beloved street dogs: clever, friendly and famously good at finding a meal.", 'Os Caramelos são os queridos vira-latas do Brasil: espertos, amigáveis e famosos por achar comida.')
+  caramelo: bi("Caramelos are Brazil's beloved street dogs: clever, friendly and famously good at finding a meal. Unofficial scientific name: Caninus caramelus.", 'Os Caramelos são os queridos vira-latas do Brasil: espertos, amigáveis e famosos por achar comida. Nome científico (não oficial): Caninus caramelus.')
 }
 
 export type PupStory = { age: string; origin: string; quirk: string; loves: string[]; notKeen: string[]; fact: string }

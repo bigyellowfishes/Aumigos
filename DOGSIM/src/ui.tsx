@@ -1229,9 +1229,13 @@ function dexLayout() {
   const c = Math.max(0.55, Math.min(wantC, fitW, fitH))
   return { cols, rows, per: cols * rows, c }
 }
+/** The joke "scientific" names Brazilians give their mixed-breed dogs, shown under the breed once found. */
+const JOKE_NAMES: Record<string, string> = { caramelo: 'Caninus caramelus' }
+
 const DexCard = (props: { key: string; n: number; id: string; name: string; c: number }) => {
   const count = book[props.id] ?? 0
   const got = count > 0
+  const joke = got ? JOKE_NAMES[props.id] : undefined
   const c = props.c
   const r = (n: number) => Math.round(n * c)
   return (
@@ -1242,10 +1246,11 @@ const DexCard = (props: { key: string; n: number; id: string; name: string; c: n
     >
       <Txt textWrap="nowrap" value={`Nº ${String(props.n).padStart(2, '0')}`} fontSize={r(L.m ? 14 : 13)} color={MUTED} uiTransform={{ height: r(18), alignSelf: 'flex-start', margin: { left: r(10), top: r(6) } }} />
       <UiEntity
-        uiTransform={{ width: r(112), height: r(112) }}
+        uiTransform={{ width: r(joke ? 96 : 112), height: r(joke ? 96 : 112) }}
         uiBackground={{ textureMode: 'stretch', texture: { src: `assets/dex/${props.id}${got ? '' : '_shadow'}.png` } }}
       />
       <Txt value={got ? props.name : '???'} fontSize={r(L.m ? 15 : 15)} color={got ? INK : hx(K.faint)} textWrap="wrap" face="display" uiTransform={{ width: r(140), height: r(36) }} />
+      {joke ? <Txt textWrap="nowrap" value={joke} fontSize={r(12)} color={MUTED} uiTransform={{ height: r(16) }} /> : null}
       {got ? (
         <UiEntity
           uiTransform={{ positionType: 'absolute', position: { right: r(6), top: r(6) }, width: r(38), height: r(38), borderRadius: r(19), justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: Color4.White() }}

@@ -26,7 +26,7 @@ type Ray = { cam: { x: number; y: number; z: number }; dir: { x: number; y: numb
 /** The people (names and their dogs' names kept free of accents, so in-world text always renders). */
 const PEOPLE: { name: string; dog: string; breed: string; temper: number }[] = [
   { name: 'Ana', dog: 'Biscoito', breed: 'beagle', temper: 0.36 },
-  { name: 'Bruno', dog: 'Pacoca', breed: 'boxer', temper: 0.46 },
+  { name: 'Bruno', dog: 'Paçoca', breed: 'boxer', temper: 0.46 },
   { name: 'Lia', dog: 'Tapioca', breed: 'cavalier', temper: 0.32 },
   { name: 'Diego', dog: 'Nescau', breed: 'collie', temper: 0.42 }
 ]
