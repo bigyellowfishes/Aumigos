@@ -1,4 +1,5 @@
 import { boardAddHome, forgetBoard } from './leaderboard'
+import { freecamStep, isFreecam } from './freecam'
 import {
   engine,
   Entity,
@@ -136,6 +137,8 @@ export const hud = {
   tipIcon: 'assets/ui/needs/Walk.png',
   /** The tutorial's arrow pointing at a button: Go to Park / Go home ('park'), or nothing. */
   tutPoint: '' as '' | 'park' | 'mini' | 'match',
+  /** The tutorial's opening question: which language? (the two flags, before anything else) */
+  langPick: false,
   /** The bath mini game's panel: a title, what to do, and progress. */
   mini: null as null | { title: string; hint: string; done: number; total: number; buttons?: string[]; recipe?: { name: string; done: boolean }[] },
   /** A mini game's first-person view: on, stepped out of ('off'), or none to offer. */
@@ -951,6 +954,7 @@ export function devSpawnPet(pet: Pet) {
 
 /** Switches the language (and remembers it with your profile). */
 export function chooseLang(l: Lang) {
+  langPicked = true
   setLang(l)
   profile.lang = l
   markDirty()
@@ -1195,6 +1199,13 @@ function inputSystemUpdate(dt: number) {
   }
 
   const down = inputSystem.isPressed(InputAction.IA_POINTER)
+  // Admin's freecam has the keys and the drag: no taps, spins or zooms for the game meanwhile
+  if (isFreecam()) {
+    freecamStep(dt, uiPressed)
+    if (!down && wasDown) uiPressed = false
+    wasDown = down
+    return
+  }
   // On a phone, a tap on an on-screen button may never show up as a pointer press here, so there's
   // no release to clear the "that was a button" mark, and every touch after it would be ignored
   // (the mini games just stop). Let the mark go once the finger isn't down.
@@ -1561,6 +1572,17 @@ const toured = new Set<number>()
 
 /** True while the welcome tutorial is running. */
 let tutForced = false
+/** A language chosen this visit (the tutorial opens by asking, see needsLangPick). */
+let langPicked = false
+
+/**
+ * The tutorial opens with a choice of language, before the first pup comes in: asked at its start
+ * (a new player, or the tutorial started again), and of anyone part-way through it who has never
+ * picked one. Arrivals and the tutorial wait until it's answered.
+ */
+function needsLangPick() {
+  return inTutorial() && !langPicked && (tutStep() === TUT_START || !profile.lang)
+}
 export function inTutorial() {
   return (isProfileLoaded() || tutForced) && profile.tutorial !== undefined && profile.tutorial < TUT_DONE
 }
@@ -1660,7 +1682,8 @@ const TUT_FREE = ['idle', 'walk', 'follow', 'sit', 'listen', 'wait']
  */
 function tutorialSystem(dt: number) {
   hud.tutPoint = ''
-  if (!inTutorial()) {
+  hud.langPick = needsLangPick()
+  if (!inTutorial() || hud.langPick) {
     hud.tip = ''
     setTutorialPointer(undefined, 0, 0, 0, dt)
     return
@@ -1965,7 +1988,10 @@ export function useStation(kind: StationKind, i: number) {
     if (dogState !== 'ready') return
     sfx('tap')
     if (st) travelTo(st.room, st.carer)
-    openMatch()
+    // from another room you walk back to the main room first, and the families come in once
+    // you're there (matchStep); already in it, they come straight away
+    if (travel) matchFor = cur
+    else openMatch()
     return
   }
   if (!dogInRoom() || dogState === 'carried') return
@@ -2045,6 +2071,8 @@ function walkGoal(): P | null {
 function travelTo(room: number, then: P | null) {
   if (inPark) return
   stopPetting()
+  // (off somewhere new: any families waiting for you in the main room can wait for another time)
+  matchFor = null
   if (room === getCurrentRoom()) {
     travel = null
     if (then) walkTo(then)
@@ -2057,6 +2085,34 @@ function travelTo(room: number, then: P | null) {
     vetTarget = null
     vetPath = []
   }
+}
+
+/** The pup whose families come in once you're back in the main room ("Meet the families" from elsewhere). */
+let matchFor: Slot | null = null
+
+/**
+ * Every frame: on your way back to the main room to meet a pup's families, the cards open as soon
+ * as you've stepped in. Off to the park, wandering off elsewhere, or the pup no longer ready to go:
+ * no families after all.
+ */
+function matchStep() {
+  const sl = matchFor
+  if (!sl) return
+  if (inPark || hud.match || !slots.includes(sl) || stateOf(sl) !== 'ready') {
+    matchFor = null
+    return
+  }
+  if (isTurning() || vetExitDir !== 0) return
+  if (getCurrentRoom() !== ROOM_MAIN) {
+    // stopped somewhere else (you went another way): forget it
+    if (!travel) matchFor = null
+    return
+  }
+  if (travel) return
+  matchFor = null
+  focusPup(sl)
+  hud.selected = true
+  openMatch()
 }
 
 /** Every frame: on your way through the rooms. */
@@ -5168,6 +5224,7 @@ function dogSystem(dt: number) {
   showMarks(trainee ? marksDone : -1, marksDone, time)
   escortStep()
   travelStep()
+  matchStep()
   approachStep(dt)
   ballCallStep(dt)
   goToTask()
@@ -5737,6 +5794,8 @@ function stepPup(dt: number) {
       // Waiting behind the arrivals door. After a moment the door slides open. (Not before your save
       // has arrived, though: the pups you left here come back first.)
       if (!pupsRestored && time < ARRIVALS_WAIT) break
+      // the tutorial's first question (which language?) still on screen: wait
+      if (needsLangPick()) break
       // over the limit (see checkKennels): stay behind the door
       if (dogTimer === Infinity) break
       dogTimer -= dt
@@ -6017,6 +6076,8 @@ export function restartCentre(mode: 'tutorial' | 'fresh') {
   }
   toured.clear()
   tutForced = true
+  // (the tutorial starts by asking which language again)
+  langPicked = false
   // put away whatever's going on
   closeMatch()
   hud.menu = false

@@ -1,4 +1,5 @@
 import { askBoard, board, boardDay, BoardRow, isMe, myHomesToday } from './leaderboard'
+import { isFreecam, startFreecam, stopFreecam } from './freecam'
 import { adminNote, amIAdmin, sendClearBoard, sendServerReset } from './admin'
 import { toggleAvatarTest } from './avatartest'
 import { adminCoins, adminStar, bioAction, closeBio, focusedPupIndex, goHome, goToPark, inTutorial, isInPark, mapInfo, pupProfile, restartCentre } from './game'
@@ -400,6 +401,48 @@ const LangToggle = (props: { b: (n: number) => number }) => {
           </UiEntity>
         )
       })}
+    </UiEntity>
+  )
+}
+
+/**
+ * The tutorial's opening question: which language? Asked in both, with a big card for each (its
+ * flag and the language's own name). The first pup waits behind the door until you choose.
+ */
+const LangPick = () => {
+  const W = Math.min(L.aw - 24, f(L.m ? 640 : 760))
+  const pad = f(L.m ? 26 : 36)
+  const cardW = Math.floor((W - 2 * pad - f(20)) / 2)
+  const cardH = f(L.m ? 190 : 220)
+  const flagW = f(L.m ? 110 : 128)
+  const card = (l: 'pt' | 'en', name: string, tone: ToneName) => (
+    <Slab
+      key={'pick' + l}
+      tf={{ width: cardW, height: cardH, borderRadius: f(L.m ? 28 : 34), flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
+      face={TONES[tone].face}
+      lip={TONES[tone].lip}
+      lipH={f(7)}
+      onMouseDown={() => {
+        markUiPress()
+        chooseLang(l)
+      }}
+    >
+      <UiEntity uiTransform={{ width: flagW, height: Math.round(flagW * 0.625), borderRadius: f(10) }} uiBackground={{ textureMode: 'stretch', texture: { src: FLAG[l] } }} />
+      <Txt textWrap="nowrap" value={name} fontSize={f(L.m ? 28 : 34)} color={INK} uiTransform={{ height: f(42), margin: { top: f(14) } }} />
+    </Slab>
+  )
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { left: 0, top: 0 }, width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' }}>
+      <Shade />
+      <Panel tf={{ width: W, borderRadius: f(L.m ? 36 : 48), padding: pad, flexDirection: 'column', alignItems: 'center' }}>
+        <UiEntity uiTransform={{ width: f(L.m ? 190 : 220), height: f(L.m ? 57 : 66) }} uiBackground={{ textureMode: 'stretch', texture: { src: 'assets/ui/aumigos_wordmark.png' } }} />
+        <Txt textWrap="nowrap" value="Escolha o idioma" fontSize={f(L.m ? 30 : 36)} color={INK} uiTransform={{ height: f(L.m ? 38 : 44), margin: { top: f(18) } }} />
+        <Txt textWrap="nowrap" value="Choose your language" fontSize={f(L.m ? 19 : 22)} color={MUTED} uiTransform={{ height: f(28) }} />
+        <UiEntity uiTransform={{ width: W - 2 * pad, flexDirection: 'row', justifyContent: 'space-between', margin: { top: f(22) } }}>
+          {card('pt', 'Português', 'mint')}
+          {card('en', 'English', 'lilac')}
+        </UiEntity>
+      </Panel>
     </UiEntity>
   )
 }
@@ -1281,6 +1324,11 @@ const AdminPanel = () => {
         uiHidden = true
         adminOpen = false
       })}
+      {btn('freecam', 'Freecam (fly the camera)', '#3F7FBF', () => {
+        startFreecam()
+        freecamHelp = true
+        adminOpen = false
+      })}
       {btn('glyphs', glyphTextOn() && !onPhone() ? 'Text: phone letters (on)' : 'Text: phone letters (off)', '#3F7FBF', () => {
         setGlyphText(!(glyphTextOn() && !onPhone()))
         adminNote.text = glyphTextOn() ? 'Text is drawn from the letter pictures, as phones see it.' : 'Text is back to the Fredoka font file.'
@@ -1792,6 +1840,54 @@ const MatchPanel = () => {
 /** In a mini game (bath, lesson, cooking): only its own panel shows, the rest of the HUD steps aside. */
 const inMiniGame = () => !!hud.mini || isFirstPerson()
 
+/** Freecam's controls card, shown when it starts (the "Controls" tab hides and shows it). */
+let freecamHelp = true
+const FREECAM_KEYS: [string, string][] = [
+  ['W  A  S  D', 'move'],
+  ['Space / Shift', 'up / down'],
+  ['Drag', 'look around'],
+  ['1 / 2', 'zoom in / out'],
+  ['3 / 4', 'slower / faster']
+]
+/** While Admin's freecam is flying: no game UI, just two faint tabs (and the keys, until hidden). */
+const FreecamBar = () => {
+  const tab = (key: string, label: string, act: () => void) => (
+    <UiEntity
+      key={key}
+      uiTransform={{ height: f(28), padding: { left: f(10), right: f(10) }, margin: { left: f(6) }, borderRadius: f(14), justifyContent: 'center', alignItems: 'center' }}
+      uiBackground={{ color: Color4.create(0.25, 0.2, 0.31, 0.25) }}
+      onMouseDown={() => {
+        markUiPress()
+        act()
+      }}
+    >
+      <Txt textWrap="nowrap" value={label} fontSize={f(13)} color={Color4.create(1, 1, 1, 0.6)} />
+    </UiEntity>
+  )
+  return (
+    <UiEntity uiTransform={{ width: '100%', height: '100%' }}>
+      {freecamHelp ? (
+        <UiEntity
+          uiTransform={{ positionType: 'absolute', position: { bottom: f(46), right: f(L.m ? 8 : 10) }, flexDirection: 'column', padding: f(12), borderRadius: f(16) }}
+          uiBackground={{ color: Color4.create(0.23, 0.17, 0.27, 0.6) }}
+        >
+          <Txt textWrap="nowrap" value="Freecam" fontSize={f(16)} color={Color4.White()} textAlign="middle-left" uiTransform={{ height: f(24), margin: { bottom: f(4) } }} />
+          {FREECAM_KEYS.map(([k, what]) => (
+            <UiEntity key={k} uiTransform={{ flexDirection: 'row', height: f(22), alignItems: 'center' }}>
+              <Txt textWrap="nowrap" value={k} fontSize={f(13)} color={hx('#FFD8A8')} textAlign="middle-left" uiTransform={{ width: f(118) }} />
+              <Txt textWrap="nowrap" value={what} fontSize={f(13)} color={Color4.create(1, 1, 1, 0.85)} textAlign="middle-left" />
+            </UiEntity>
+          ))}
+        </UiEntity>
+      ) : null}
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: f(L.m ? 8 : 10), right: f(L.m ? 8 : 10) }, flexDirection: 'row' }}>
+        {tab('help', freecamHelp ? 'Hide controls' : 'Controls', () => (freecamHelp = !freecamHelp))}
+        {tab('exit', 'Exit freecam', () => stopFreecam())}
+      </UiEntity>
+    </UiEntity>
+  )
+}
+
 /** The HUD, inside the part of the screen the explorer's own UI leaves free. */
 /** While the UI is hidden: a small, faint tab in the bottom right corner that brings it back. */
 const ShowUiTab = () => (
@@ -1811,6 +1907,7 @@ const ShowUiTab = () => (
 
 export const uiMenu = () => {
   measure()
+  if (isFreecam()) return <FreecamBar />
   if (uiHidden) return <ShowUiTab />
   // tapping a pup while the phone panel is open: its menu takes over
   if (hud.menu && panelOpen) panelOpen = false
@@ -1841,6 +1938,7 @@ export const uiMenu = () => {
       {hud.dex ? <DexBook /> : null}
       {hud.board && !hud.dex ? <BoardPanel /> : null}
       {!mini && !hud.match && !hud.dex && !hud.board ? <ProfilePanel /> : null}
+      {hud.langPick ? <LangPick /> : null}
       {mini || hud.match ? null : <AdminButton />}
       <AdminPanel />
       {/* the DEV box (Spawn dog, Despawn dog, Adopt now) is for testing only: not shown to players */}

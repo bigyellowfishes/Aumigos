@@ -1,4 +1,5 @@
 import { Billboard, engine, Entity, MainCamera, TextShape, Transform, UiCanvasInformation, VirtualCamera } from '@dcl/sdk/ecs'
+import { linkFreecam } from './freecam'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
 import {
   CAM_ELEVATION_DEG,
@@ -230,7 +231,18 @@ function allRoomCams() {
   return out
 }
 
+/** Admin's freecam: while set, it's the camera, whatever the game asks for (freecam.ts). */
+let override: Entity | null = null
+linkFreecam((e) => {
+  override = e
+  activate(zoomLevel)
+})
+
 function activate(level: number) {
+  if (override) {
+    MainCamera.createOrReplace(engine.CameraEntity, { virtualCameraEntity: override })
+    return
+  }
   if ((fp && !inPark) || (parkFp && inPark)) {
     MainCamera.createOrReplace(engine.CameraEntity, { virtualCameraEntity: fpCam })
     return
